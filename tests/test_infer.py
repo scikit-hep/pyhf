@@ -128,6 +128,32 @@ def test_upper_limit(hypotest_args):
     )
 
 
+@pytest.mark.parametrize(
+    "make_scan",
+    [list, iter, lambda values: (value for value in values)],
+    ids=["list", "iterator", "generator"],
+)
+def test_upper_limit_scan_iterable(hypotest_args, make_scan):
+    """
+    Check that upper_limit accepts any iterable of POI values as scan, see
+    https://github.com/scikit-hep/pyhf/issues/2807
+    """
+    _, data, model = hypotest_args
+    scan = np.linspace(0, 5, 11)
+    obs_ref, exp_ref = pyhf.infer.intervals.upper_limits.upper_limit(
+        data, model, scan=scan
+    )
+    observed_limit, expected_limits, (_scan, point_results) = (
+        pyhf.infer.intervals.upper_limits.upper_limit(
+            data, model, scan=make_scan(scan.tolist()), return_results=True
+        )
+    )
+    assert observed_limit == pytest.approx(obs_ref)
+    assert expected_limits == pytest.approx([float(limit) for limit in exp_ref])
+    assert _scan.tolist() == scan.tolist()
+    assert len(_scan) == len(point_results)
+
+
 def test_upper_limit_with_kwargs(hypotest_args):
     """
     Check that the default return structure of pyhf.infer.hypotest is as expected
