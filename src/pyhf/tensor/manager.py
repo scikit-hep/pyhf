@@ -17,10 +17,10 @@ class HasState(Protocol):
     state: State
 
 
-this: HasState = sys.modules[__name__]
-this.state = {
-    "default": (None, None),  # type: ignore[typeddict-item]
-    "current": (None, None),  # type: ignore[typeddict-item]
+this: HasState = sys.modules[__name__]  # ty: ignore[invalid-assignment]
+this.state = {  # ty: ignore[invalid-assignment]
+    "default": (None, None),  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
+    "current": (None, None),  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
 }
 
 

@@ -49,7 +49,7 @@ from pyhf.typing import (
 
 log = logging.getLogger(__name__)
 
-FileCacheType = MutableMapping[str, tuple[IO[str] | IO[bytes], set[str]]]
+FileCacheType = MutableMapping[str, tuple[uproot.ReadOnlyDirectory, set[str]]]
 MountPathType = Iterable[tuple[Path, Path]]
 ResolverType = Callable[[str], Path]
 
@@ -86,7 +86,7 @@ def resolver_factory(rootdir: Path, mounts: MountPathType) -> ResolverType:
     return resolver
 
 
-def extract_error(hist: uproot.behaviors.TH1.TH1) -> list[float]:
+def extract_error(hist: uproot.behaviors.TH1.TH1) -> list[float]:  # ty: ignore[possibly-missing-submodule]
     """
     Determine the bin uncertainties for a histogram.
 
@@ -433,7 +433,7 @@ def process_measurements(
                         msg = f'pyhf does not support setting non-scalar parameters ("gammas")  constant, such as for {param_name}.'
                         raise ValueError(msg)
                     if param_interpretation["name"] == "lumi":
-                        result["config"]["parameters"][0].update(overall_param_obj)  # type: ignore[typeddict-item]
+                        result["config"]["parameters"][0].update(overall_param_obj)  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
                     else:
                         # pop from parameter_configs_map because we don't want to duplicate
                         param_obj: Parameter = parameter_configs_map.pop(
@@ -441,7 +441,7 @@ def process_measurements(
                             {"name": param_interpretation["name"]},
                         )
                         # ParamSetting will always take precedence
-                        param_obj.update(overall_param_obj)  # type: ignore[typeddict-item]
+                        param_obj.update(overall_param_obj)  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
                         # add it back in to the parameter_configs_map
                         parameter_configs_map[param_interpretation["name"]] = param_obj
         result["config"]["parameters"].extend(parameter_configs_map.values())
@@ -539,7 +539,7 @@ def parse(
         "measurements": measurements,
         "channels": channels,
         "observations": observations,
-        "version": schema.version,  # type: ignore[typeddict-unknown-key]
+        "version": schema.version,  # type: ignore[typeddict-unknown-key]  # ty: ignore[unknown-typed-dict-constructor-key, missing-attribute]
     }
     try:
         schema.validate(result, "workspace.json")
