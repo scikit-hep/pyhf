@@ -17,6 +17,9 @@ from typing import (
 
 import numpy as np
 import uproot
+
+# uproot loads its behaviors lazily, so import TH1 explicitly for the type hints
+import uproot.behaviors.TH1
 from rich.console import Console
 from rich.progress import (
     BarColumn,
@@ -86,7 +89,7 @@ def resolver_factory(rootdir: Path, mounts: MountPathType) -> ResolverType:
     return resolver
 
 
-def extract_error(hist: uproot.behaviors.TH1.TH1) -> list[float]:  # ty: ignore[possibly-missing-submodule]
+def extract_error(hist: uproot.behaviors.TH1.TH1) -> list[float]:
     """
     Determine the bin uncertainties for a histogram.
 
@@ -539,7 +542,8 @@ def parse(
         "measurements": measurements,
         "channels": channels,
         "observations": observations,
-        "version": schema.version,  # type: ignore[typeddict-unknown-key]  # ty: ignore[unknown-typed-dict-constructor-key, missing-attribute]
+        # pyhf.schema is a class instance, so type checkers can't see its version
+        "version": schema.version,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     }
     try:
         schema.validate(result, "workspace.json")

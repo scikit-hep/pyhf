@@ -220,6 +220,7 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Keep in sync with [[tool.ty.overrides]] below
 [[tool.mypy.overrides]]
 module = [
   'pyhf',

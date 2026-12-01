@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from typing import cast
 
 from pyhf import events, exceptions
 from pyhf.optimize import OptimizerRetriever
@@ -17,11 +18,7 @@ class HasState(Protocol):
     state: State
 
 
-this: HasState = sys.modules[__name__]  # ty: ignore[invalid-assignment]
-this.state = {  # ty: ignore[invalid-assignment]
-    "default": (None, None),  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
-    "current": (None, None),  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
-}
+this = cast("HasState", sys.modules[__name__])
 
 
 def get_backend(default: bool = False) -> tuple[TensorBackend, Optimizer]:
@@ -49,8 +46,10 @@ def get_backend(default: bool = False) -> tuple[TensorBackend, Optimizer]:
 _default_backend: TensorBackend = BackendRetriever.numpy_backend()
 _default_optimizer: Optimizer = OptimizerRetriever.scipy_optimizer()  # type: ignore[no-untyped-call]
 
-this.state["default"] = (_default_backend, _default_optimizer)
-this.state["current"] = this.state["default"]
+this.state = {
+    "default": (_default_backend, _default_optimizer),
+    "current": (_default_backend, _default_optimizer),
+}
 
 
 @events.register("change_backend")

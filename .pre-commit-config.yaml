@@ -51,17 +51,17 @@ repos:
 -   repo: https://github.com/astral-sh/ty-pre-commit
     rev: v1.0.0
     # check the oldest and newest supported Pythons
-    # ty resolves the dependencies from pyproject.toml, so no
-    # additional_dependencies are needed (they are ignored by ty)
+    # ty resolves dependencies from pyproject.toml; additional_dependencies are not used
     hooks:
       - id: ty
         name: ty with Python 3.11
         # --isolated to not create a uv.lock or .venv in the project
-        args: ["--isolated", "--python=3.11"]
+        # --no-default-groups --extra all to only install the runtime dependencies
+        args: ["--isolated", "--no-default-groups", "--extra=all", "--python=3.11"]
 
       - id: ty
         name: ty with Python 3.15
-        args: ["--isolated", "--python=3.15"]
+        args: ["--isolated", "--no-default-groups", "--extra=all", "--python=3.15"]
 
 -   repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
