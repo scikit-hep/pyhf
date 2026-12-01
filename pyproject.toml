@@ -323,8 +323,8 @@ flake8-tidy-imports.ban-relative-imports = "all"
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["linux-64", "osx-arm64", { name = "linux-64-cuda", platform = "linux-64", cuda = "12" }]
-requires-pixi = ">=0.71.0"
+platforms = ["linux-64", "osx-arm64", { name = "linux-64-cuda", subdir = "linux-64", cuda = "12" }]
+requires-pixi = ">=0.85.0"
 
 [tool.pixi.pypi-dependencies]
 pyhf = { path = ".", editable = true }
