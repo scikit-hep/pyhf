@@ -273,6 +273,28 @@ def test_export_modifier(mocker, caplog, spec, has_root_data, attrs, modtype):
     assert pyhf.writexml._ROOT_DATA_FILE.__setitem__.called == has_root_data
 
 
+def test_export_staterror_integer_sample_data(mocker):
+    """
+    Integer sample data must not break the relative uncertainty computation.
+
+    https://github.com/scikit-hep/pyhf/issues/1372
+    """
+    mocker.patch("pyhf.writexml._export_root_histogram")
+    modifierspec = {"name": "staterror_SR", "type": "staterror", "data": [5, 0]}
+
+    pyhf.writexml.build_modifier(
+        {"measurements": [{"config": {"parameters": []}}]},
+        modifierspec,
+        "SR",
+        "Signal",
+        [25, 0],
+    )
+
+    histname, relative_uncertainty = pyhf.writexml._export_root_histogram.call_args[0]
+    assert histname == "histSR_Signal_staterror_SR"
+    assert relative_uncertainty == [0.2, 0.0]
+
+
 def test_export_bad_modifier(caplog):
     with caplog.at_level(logging.DEBUG, "pyhf.writexml"):
         pyhf.writexml.build_modifier(
