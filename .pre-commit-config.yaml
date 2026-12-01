@@ -2,6 +2,10 @@ ci:
   autoupdate_commit_msg: "chore: [pre-commit.ci] pre-commit autoupdate"
   autofix_commit_msg: "style: pre-commit fixes"
   autoupdate_schedule: monthly
+  # ty needs network access when the hook runs, which pre-commit.ci disables
+  # See https://github.com/astral-sh/ty-pre-commit#readme
+  # and https://github.com/pre-commit-ci/issues/issues/47#issuecomment-804481763
+  skip: [ty]
 
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
