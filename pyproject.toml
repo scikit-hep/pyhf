@@ -220,6 +220,7 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Keep in sync with [[tool.ty.overrides]] below
 [[tool.mypy.overrides]]
 module = [
   'pyhf',
@@ -247,6 +248,41 @@ module = [
   'pyhf.tensor.jax_backend.*',
 ]
 ignore_errors = true
+
+[tool.ty.src]
+# Match the mypy hook, which skips src/conftest.py as it is a symlink
+include = ["src/pyhf"]
+
+# Mirror the mypy overrides above: these files are not yet type checked
+[[tool.ty.overrides]]
+include = [
+  "src/pyhf/__init__.py",
+  "src/pyhf/optimize/**",
+  "src/pyhf/contrib/**",
+  "src/pyhf/infer/**",
+  "src/pyhf/interpolators/**",
+  "src/pyhf/cli/**",
+  "src/pyhf/modifiers/**",
+  "src/pyhf/exceptions/**",
+  "src/pyhf/parameters/**",
+  "src/pyhf/schema/**",
+  "src/pyhf/writexml.py",
+  "src/pyhf/workspace.py",
+  "src/pyhf/patchset.py",
+  "src/pyhf/compat.py",
+  "src/pyhf/events.py",
+  "src/pyhf/utils.py",
+  "src/pyhf/constraints.py",
+  "src/pyhf/pdf.py",
+  "src/pyhf/simplemodels.py",
+  "src/pyhf/probability.py",
+  "src/pyhf/tensor/common.py",
+  "src/pyhf/tensor/__init__.py",
+  "src/pyhf/tensor/jax_backend.py",
+]
+
+[tool.ty.overrides.rules]
+all = "ignore"
 
 [tool.ruff]
 line-length = 88
