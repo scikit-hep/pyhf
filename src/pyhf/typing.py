@@ -149,6 +149,7 @@ class Workspace(TypedDict):
     measurements: Sequence[Measurement]
     channels: Sequence[Channel]
     observations: Sequence[Observation]
+    version: str
 
 
 class TensorBackend(Protocol):
