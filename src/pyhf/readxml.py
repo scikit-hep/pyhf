@@ -17,6 +17,9 @@ from typing import (
 
 import numpy as np
 import uproot
+
+# uproot loads its behaviors lazily, so import TH1 explicitly for the type hints
+import uproot.behaviors.TH1
 from rich.console import Console
 from rich.progress import (
     BarColumn,
@@ -49,7 +52,7 @@ from pyhf.typing import (
 
 log = logging.getLogger(__name__)
 
-FileCacheType = MutableMapping[str, tuple[IO[str] | IO[bytes], set[str]]]
+FileCacheType = MutableMapping[str, tuple[uproot.ReadOnlyDirectory, set[str]]]
 MountPathType = Iterable[tuple[Path, Path]]
 ResolverType = Callable[[str], Path]
 
@@ -433,7 +436,7 @@ def process_measurements(
                         msg = f'pyhf does not support setting non-scalar parameters ("gammas")  constant, such as for {param_name}.'
                         raise ValueError(msg)
                     if param_interpretation["name"] == "lumi":
-                        result["config"]["parameters"][0].update(overall_param_obj)  # type: ignore[typeddict-item]
+                        result["config"]["parameters"][0].update(overall_param_obj)  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
                     else:
                         # pop from parameter_configs_map because we don't want to duplicate
                         param_obj: Parameter = parameter_configs_map.pop(
@@ -441,7 +444,7 @@ def process_measurements(
                             {"name": param_interpretation["name"]},
                         )
                         # ParamSetting will always take precedence
-                        param_obj.update(overall_param_obj)  # type: ignore[typeddict-item]
+                        param_obj.update(overall_param_obj)  # type: ignore[typeddict-item]  # ty: ignore[invalid-argument-type]
                         # add it back in to the parameter_configs_map
                         parameter_configs_map[param_interpretation["name"]] = param_obj
         result["config"]["parameters"].extend(parameter_configs_map.values())
@@ -539,7 +542,8 @@ def parse(
         "measurements": measurements,
         "channels": channels,
         "observations": observations,
-        "version": schema.version,  # type: ignore[typeddict-unknown-key]
+        # pyhf.schema is a class instance, so type checkers can't see its version
+        "version": schema.version,  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     }
     try:
         schema.validate(result, "workspace.json")

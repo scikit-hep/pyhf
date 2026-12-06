@@ -26,3 +26,21 @@ jobs:
       uses: hadolint/hadolint-action@v3.5.0
       with:
         dockerfile: docker/Dockerfile
+
+  prek:
+
+    name: Run prek hooks
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+    # Run the full hook suite, as pre-commit.ci skips hooks that need network
+    # access when they run (e.g. ty)
+    - name: Run prek
+      run: uvx prek run --all-files --show-diff-on-failure
