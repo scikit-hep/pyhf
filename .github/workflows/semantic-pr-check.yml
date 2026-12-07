@@ -1,15 +1,10 @@
 name: Semantic Pull Request
 
-# SECURITY: pull_request_target is required by amannn/action-semantic-pull-request
-# so the check works on PRs from forks and uses this workflow definition from the
-# default branch (PR authors can't alter the check). It runs with an elevated
-# GITHUB_TOKEN, which is safe here ONLY because this workflow never checks out or
-# executes anything from the PR and token permissions are restricted below.
-# c.f. https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/
 on:
-  pull_request_target:  # zizmor: ignore[dangerous-triggers]
+  pull_request:
     types:
       - opened
+      - reopened
       - edited
       - synchronize
 
