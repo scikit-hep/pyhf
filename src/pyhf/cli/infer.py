@@ -6,10 +6,7 @@ from pathlib import Path
 
 import click
 
-from pyhf import get_backend, optimize, set_backend
-from pyhf.infer import hypotest, mle
 from pyhf.utils import EqDelimStringParamType
-from pyhf.workspace import Workspace
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +77,10 @@ def fit(
             "twice_nll": 23.19636590468879
         }
     """
+    from pyhf import get_backend, optimize, set_backend
+    from pyhf.infer import mle
+    from pyhf.workspace import Workspace
+
     # set the backend if not NumPy
     if backend == "jax":
         set_backend("jax")
@@ -190,6 +191,10 @@ def cls(
             "CLs_obs": 0.3599845631401915
         }
     """
+    from pyhf import get_backend, optimize, set_backend
+    from pyhf.infer import hypotest
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
 

@@ -1,17 +1,53 @@
-# FIXME: If import order is changed 'import pyhf' fails due to circular imports
-# ruff: isort: off
-from pyhf._version import version as __version__
-from pyhf.tensor import BackendRetriever as tensor
+import importlib
+import sys
+import types
 
-# Intentionally keep optimize out of __all__
-# c.f. https://github.com/scikit-hep/pyhf/pull/1403
-from pyhf.optimize import OptimizerRetriever as optimize  # noqa: F401
-from pyhf.tensor.manager import get_backend, set_backend
-from pyhf.pdf import Model
-from pyhf.workspace import Workspace
-from pyhf import schema, simplemodels, infer, compat
-from pyhf.patchset import PatchSet
-# ruff: isort: on
+from pyhf._version import version as __version__
+
+_LAZY_SUBMODULES = frozenset(
+    {
+        "compat",
+        "events",
+        "exceptions",
+        "infer",
+        "interpolators",
+        "modifiers",
+        "parameters",
+        "patchset",
+        "pdf",
+        "probability",
+        "schema",
+        "simplemodels",
+        "utils",
+        "workspace",
+    }
+)
+_LAZY_ATTRS = {
+    "tensor": ("pyhf.tensor", "BackendRetriever"),
+    "optimize": ("pyhf.optimize", "OptimizerRetriever"),
+    "get_backend": ("pyhf.tensor.manager", "get_backend"),
+    "set_backend": ("pyhf.tensor.manager", "set_backend"),
+    "Model": ("pyhf.pdf", "Model"),
+    "Workspace": ("pyhf.workspace", "Workspace"),
+    "PatchSet": ("pyhf.patchset", "PatchSet"),
+}
+
+
+class _PyhfModule(types.ModuleType):
+    """Keep ``pyhf.tensor`` and ``pyhf.optimize`` bound to their retrievers."""
+
+    def __setattr__(self, name, value):
+        # Submodule imports (e.g. ``pyhf.tensor.manager``) bind the child
+        # package object onto ``pyhf``; preserve the public retriever objects
+        # instead of exposing raw subpackages.
+        if name == "tensor" and isinstance(value, types.ModuleType):
+            value = value.BackendRetriever
+        elif name == "optimize" and isinstance(value, types.ModuleType):
+            value = value.OptimizerRetriever
+        super().__setattr__(name, value)
+
+
+sys.modules[__name__].__class__ = _PyhfModule
 
 __all__ = [
     "Model",
@@ -46,9 +82,18 @@ def __dir__():
 
 def __getattr__(name):
     if name == "tensorlib":
-        return get_backend(default=False)[0]
+        return __getattr__("get_backend")(default=False)[0]
     if name == "optimizer":
-        return get_backend(default=False)[1]
+        return __getattr__("get_backend")(default=False)[1]
     if name == "default_backend":
-        return get_backend(default=True)[0]
-    raise AttributeError
+        return __getattr__("get_backend")(default=True)[0]
+    if name in _LAZY_ATTRS:
+        mod_name, attr_name = _LAZY_ATTRS[name]
+        value = getattr(importlib.import_module(mod_name), attr_name)
+        globals()[name] = value
+        return value
+    if name in _LAZY_SUBMODULES:
+        mod = importlib.import_module(f"pyhf.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(name)

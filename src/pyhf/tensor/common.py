@@ -1,6 +1,5 @@
 import pyhf
 from pyhf import events
-from pyhf.tensor.manager import get_backend
 
 
 class _TensorViewer:
@@ -29,6 +28,8 @@ class _TensorViewer:
         events.subscribe("tensorlib_changed")(self._precompute)
 
     def _precompute(self):
+        from pyhf.tensor.manager import get_backend
+
         tensorlib, _ = get_backend()
         self.sorted_indices = tensorlib.astensor(self._sorted_indices, dtype="int")
         self.partition_indices = [
@@ -38,6 +39,8 @@ class _TensorViewer:
             self.name_map = dict(zip(self.names, self.partition_indices))
 
     def stitch(self, data):
+        from pyhf.tensor.manager import get_backend
+
         tensorlib, _ = get_backend()
         assert len(self.partition_indices) == len(data)
 
@@ -51,6 +54,8 @@ class _TensorViewer:
         return stitched
 
     def split(self, data, selection=None):
+        from pyhf.tensor.manager import get_backend
+
         tensorlib, _ = get_backend()
         indices = (
             self.partition_indices

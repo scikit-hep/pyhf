@@ -5,8 +5,6 @@ from pathlib import Path
 
 import click
 
-from pyhf import utils
-
 log = logging.getLogger(__name__)
 
 
@@ -24,6 +22,8 @@ def cli():
 )
 def environment(output_file):
     """Print information about the pyhf environment useful for bug reports."""
+    from pyhf import utils
+
     info = utils.environment_info()
 
     if output_file is None:
