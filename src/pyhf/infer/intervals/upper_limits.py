@@ -195,6 +195,8 @@ def linear_grid_scan(
     _exp_idx = 2 if hypotest_kwargs.get("return_tail_probs", False) else 1
 
     tb, _ = get_backend()
+    if not hasattr(scan, "tolist"):
+        scan = np.asarray(list(scan), dtype=float)
     results = [
         hypotest(mu, data, model, return_expected_set=True, **hypotest_kwargs)
         for mu in scan
