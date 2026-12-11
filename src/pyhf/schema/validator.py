@@ -15,6 +15,11 @@ from pyhf.schema import variables
 from pyhf.schema.loader import load_schema
 
 
+def _ensure_tensor_types():
+    if not tensor.array_types:
+        pyhf.get_backend()
+
+
 def _is_array_or_tensor(_checker, instance):
     """
     A helper function for allowing the validation of tensors as list types in schema validation.
@@ -23,6 +28,7 @@ def _is_array_or_tensor(_checker, instance):
 
         This will check for valid array types using any backends that have been loaded so far.
     """
+    _ensure_tensor_types()
     return isinstance(instance, (list, *tensor.array_types))
 
 
@@ -36,6 +42,7 @@ def _is_number_or_tensor_subtype(checker, instance):
     is_number = jsonschema._types.is_number(checker, instance)
     if is_number:
         return True
+    _ensure_tensor_types()
     return isinstance(instance, (numbers.Number, *tensor.array_subtypes))
 
 
