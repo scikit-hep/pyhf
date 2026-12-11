@@ -10,7 +10,6 @@ __all__ = [
     "InvalidMeasurement",
     "InvalidModel",
     "InvalidModifier",
-    "InvalidNameReuse",
     "InvalidOptimizer",
     "InvalidPatchLookup",
     "InvalidPatchSet",
@@ -40,10 +39,6 @@ class InvalidMeasurement(Exception):
     """
     InvalidMeasurement is raised when a specified measurement is invalid given the specification.
     """
-
-
-class InvalidNameReuse(Exception):
-    pass
 
 
 class SchemaNotFound(FileNotFoundError):

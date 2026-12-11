@@ -41,7 +41,7 @@ def reduce_paramsets_requirements(paramsets_requirements, paramsets_user_configs
 
             if len(combined_paramset[k]) != 1:
                 msg = f"Multiple values for '{k}' ({list(combined_paramset[k])}) were found for {paramset_name}. Use unique modifier names when constructing the pdf."
-                raise exceptions.InvalidNameReuse(msg)
+                raise exceptions.InvalidModel(msg)
 
             default_v = combined_paramset[k].pop()
             # get user-defined-config if it exists or set to default config

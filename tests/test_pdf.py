@@ -630,7 +630,7 @@ def test_invalid_modifier_name_resuse():
             }
         ]
     }
-    with pytest.raises(pyhf.exceptions.InvalidNameReuse):
+    with pytest.raises(pyhf.exceptions.InvalidModel):
         pyhf.Model(spec, poi_name="reused_name")
 
 
