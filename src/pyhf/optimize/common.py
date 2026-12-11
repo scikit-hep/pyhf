@@ -1,7 +1,6 @@
 """Common Backend Shim to prepare minimization for optimizer."""
 
 from pyhf.tensor.common import _TensorViewer
-from pyhf.tensor.manager import get_backend
 
 
 def _make_stitch_pars(tv=None, fixed_values=None):
@@ -23,6 +22,8 @@ def _make_stitch_pars(tv=None, fixed_values=None):
         return lambda pars, stitch_with=None: pars  # noqa: ARG005
 
     def stitch_pars(pars, stitch_with=fixed_values):
+        from pyhf.tensor.manager import get_backend
+
         tb, _ = get_backend()
         return tv.stitch([tb.astensor(stitch_with, dtype="float"), pars])
 
@@ -36,6 +37,8 @@ def _get_tensor_shim():
     Because pyhf.tensor is a lazy-retriever for the backends, we can be sure
     that tensorlib is imported correctly.
     """
+    from pyhf.tensor.manager import get_backend
+
     tensorlib, _ = get_backend()
     if tensorlib.name == "numpy":
         from pyhf.optimize.opt_numpy import wrap_objective as numpy_shim
@@ -98,6 +101,8 @@ def shim(
         minimizer_kwargs (:obj:`dict`): arguments to pass to a minimizer following the :func:`scipy.optimize.minimize` API (see notes)
         stitch_pars (:obj:`func`): callable that stitches fixed parameters into the unfixed parameters
     """
+    from pyhf.tensor.manager import get_backend
+
     tensorlib, _ = get_backend()
 
     fixed_vals = fixed_vals or []

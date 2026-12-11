@@ -7,6 +7,7 @@ from pyhf._version import version as __version__
 _LAZY_SUBMODULES = frozenset(
     {
         "compat",
+        "constraints",
         "events",
         "exceptions",
         "infer",

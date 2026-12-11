@@ -41,6 +41,53 @@ def test_lazy_package_preserves_backend_retriever():
     assert proc.returncode == 0, proc.stderr
 
 
+def test_lazy_package_supports_constraints_schema_and_optimizer():
+    code = (
+        "import numpy as np; "
+        "import pyhf; "
+        "assert callable(pyhf.constraints.gaussian_constraint_combined); "
+        "spec = {'channels': [{'name': 'singlechannel', 'samples': [{'name': 'signal', "
+        "'data': np.array([1.0]), 'modifiers': []}]}]}; "
+        "pyhf.schema.validate(spec, 'model.json')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_lazy_optimizer_fresh_import_avoids_circular_import():
+    code = (
+        "import pyhf; opt = pyhf.optimize.scipy_optimizer(); assert opt.name == 'scipy'"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_cli_submodule_import_preserves_command_exports():
+    code = (
+        "from pyhf.cli.cli import pyhf as cli_cmd; "
+        "from pyhf.cli import cli, contrib; "
+        "assert cli is cli_cmd; "
+        "assert hasattr(contrib, 'download')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
 @pytest.mark.parametrize(
     ("comp_words", "comp_cword", "expected"),
     [
