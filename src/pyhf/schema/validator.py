@@ -16,6 +16,10 @@ from pyhf.schema.loader import load_schema
 
 
 def _ensure_tensor_types():
+    try:
+        object.__getattribute__(tensor, "numpy_backend")
+    except AttributeError:
+        pyhf.get_backend()
     if not tensor.array_types:
         pyhf.get_backend()
 
