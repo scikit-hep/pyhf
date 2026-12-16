@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -471,3 +472,31 @@ def test_issue1814(datadir, fname, val, low, high):
     assert modifier.get("Val") == val
     assert modifier.get("Low") == low
     assert modifier.get("High") == high
+
+
+def test_issue2570(datadir, tmp_path):
+    """
+    Test that elements the HistFactory DTD declares as EMPTY are written
+    without any content (including whitespace), as hist2workspace rejects
+    them otherwise
+    """
+    dtd = (pyhf.schema.path / "HistFactorySchema.dtd").read_text(encoding="utf-8")
+    empty_tags = set(re.findall(r"<!ELEMENT\s+(\w+)\s+EMPTY\s*>", dtd))
+
+    with (datadir / "workspace_integer_data.json").open(encoding="utf-8") as spec_file:
+        spec = json.load(spec_file)
+
+    (tmp_path / "config").mkdir()
+    (tmp_path / "data").mkdir()
+    pyhf.writexml.writexml(spec, tmp_path / "config", tmp_path / "data", "FitConfig")
+
+    channel_files = list((tmp_path / "config").glob("*.xml"))
+    assert channel_files
+    elements = [
+        elem
+        for channel_file in channel_files
+        for elem in ET.parse(channel_file).iter()
+        if elem.tag in empty_tags
+    ]
+    assert {"Data", "NormFactor", "ShapeSys"} <= {elem.tag for elem in elements}
+    assert [elem.tag for elem in elements if elem.text is not None] == []
