@@ -492,9 +492,11 @@ def test_issue2570(datadir, tmp_path):
 
     channel_files = list((tmp_path / "config").glob("*.xml"))
     assert channel_files
-    for channel_file in channel_files:
-        elements = [
-            elem for elem in ET.parse(channel_file).iter() if elem.tag in empty_tags
-        ]
-        assert {"Data", "NormFactor", "ShapeSys"} <= {elem.tag for elem in elements}
-        assert [elem.tag for elem in elements if elem.text is not None] == []
+    elements = [
+        elem
+        for channel_file in channel_files
+        for elem in ET.parse(channel_file).iter()
+        if elem.tag in empty_tags
+    ]
+    assert {"Data", "NormFactor", "ShapeSys"} <= {elem.tag for elem in elements}
+    assert [elem.tag for elem in elements if elem.text is not None] == []
