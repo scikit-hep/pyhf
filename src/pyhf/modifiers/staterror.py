@@ -95,7 +95,7 @@ class staterror_builder:
                         (
                             (modifier_data["data"]["uncrt"][binnr] / nomsall[binnr])
                             ** 2
-                            if nomsall[binnr] > 0
+                            if nomsall[binnr] != 0
                             else 0.0
                         )
                         for binnr in range(len(modifier_data["data"]["nom_data"]))
