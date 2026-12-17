@@ -38,7 +38,8 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
             ------------------
                channels  1
                 samples  2
-             parameters  2
+         parameter sets  2
+             parameters  3
               modifiers  2
 
                channels  nbins
@@ -50,10 +51,10 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
              background
                  signal
 
-             parameters  constraint              modifiers
-             ----------  ----------              ----------
-                     mu  unconstrained           normfactor
-        uncorr_bkguncrt  constrained_by_poisson  shapesys
+          parameter set  size  constraint              modifiers
+             ----------  ----  ----------              ----------
+                     mu     1  unconstrained           normfactor
+        uncorr_bkguncrt     2  constrained_by_poisson  shapesys
 
             measurement           poi            parameters
              ----------        ----------        ----------
@@ -104,7 +105,11 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
     maxlen_parameters = max(map(len, [p for p, _ in result["parameters"]]))
     maxlen_measurements = max(len(x[0]) for x in result["measurements"])
     maxlen = max(
-        [maxlen_channels, maxlen_samples, maxlen_parameters, maxlen_measurements]
+        maxlen_channels,
+        maxlen_samples,
+        maxlen_parameters,
+        maxlen_measurements,
+        len("parameter sets"),
     )
 
     # summary
@@ -112,8 +117,14 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
     click.echo(fmtStr.format("     Summary     ", ""))
     click.echo(fmtStr.format("-" * 18, ""))
     fmtStr = f"{{0: >{maxlen:d}s}}  {{1:s}}"
-    for key in ["channels", "samples", "parameters", "modifiers"]:
-        click.echo(fmtStr.format(key, str(len(result[key]))))
+    for label, count in [
+        ("channels", len(result["channels"])),
+        ("samples", len(result["samples"])),
+        ("parameter sets", len(result["parameters"])),
+        ("parameters", model.config.npars),
+        ("modifiers", len(result["modifiers"])),
+    ]:
+        click.echo(fmtStr.format(label, str(count)))
     click.echo()
 
     fmtStr = f"{{0: >{maxlen:d}s}}  {{1: ^5s}}"
@@ -130,12 +141,15 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
         click.echo(fmtStr.format(sample))
     click.echo()
 
-    # print parameters, constraints, modifiers
-    fmtStr = f"{{0: >{maxlen:d}s}}  {{1: <22s}}  {{2:s}}"
-    click.echo(fmtStr.format("parameters", "constraint", "modifiers"))
-    click.echo(fmtStr.format("-" * 10, "-" * 10, "-" * 10))
+    # print parameter sets, sizes, constraints, modifiers
+    fmtStr = f"{{0: >{maxlen:d}s}}  {{1:>4}}  {{2: <22s}}  {{3:s}}"
+    click.echo(fmtStr.format("parameter set", "size", "constraint", "modifiers"))
+    click.echo(fmtStr.format("-" * 10, "-" * 4, "-" * 10, "-" * 10))
     for parname, constraint, modtypes in result["systematics"]:
-        click.echo(fmtStr.format(parname, constraint, ",".join(sorted(set(modtypes)))))
+        size = model.config.param_set(parname).n_parameters
+        click.echo(
+            fmtStr.format(parname, size, constraint, ",".join(sorted(set(modtypes))))
+        )
     click.echo()
 
     fmtStr = f"{{0: >{maxlen:d}s}}  {{1: ^22s}}  {{2:s}}"
