@@ -310,9 +310,7 @@ def test_staterror_negative_nominal_bin():
         False,
         True,
     ]
-    assert neg_model.config.param_set("staterror").width() == pytest.approx(
-        [0.2, 1.0]
-    )
+    assert neg_model.config.param_set("staterror").width() == pytest.approx([0.2, 1.0])
     assert neg_model.config.param_set("staterror").width() == pytest.approx(
         pos_model.config.param_set("staterror").width()
     )
