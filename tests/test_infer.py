@@ -209,6 +209,39 @@ def test_upper_limit_return_tail_probs(hypotest_args):
     assert observed_limit == pytest.approx(1.01156939, abs=0.1)
 
 
+@pytest.mark.parametrize(
+    "make_scan",
+    [
+        list,
+        tuple,
+        iter,
+        lambda pts: (p for p in pts),
+    ],
+    ids=["list", "tuple", "iterator", "generator"],
+)
+def test_upper_limit_scan_iterables(hypotest_args, make_scan):
+    """
+    Regression test for https://github.com/scikit-hep/pyhf/issues/2807.
+    linear_grid_scan should accept Python lists, tuples, iterators, and
+    generators in addition to NumPy arrays and backend tensors.
+    """
+    _, data, model = hypotest_args
+    grid = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    expected_obs, expected_exp = pyhf.infer.intervals.upper_limits.upper_limit(
+        data, model, scan=np.asarray(grid)
+    )
+
+    obs, exp, (returned_scan, point_results) = (
+        pyhf.infer.intervals.upper_limits.upper_limit(
+            data, model, scan=make_scan(grid), return_results=True
+        )
+    )
+    assert obs == pytest.approx(expected_obs)
+    assert np.asarray(exp) == pytest.approx(np.asarray(expected_exp))
+    assert returned_scan.tolist() == grid
+    assert len(point_results) == len(grid)
+
+
 @pytest.mark.usefixtures("tmp_path")
 def test_mle_fit_default(hypotest_args):
     """
