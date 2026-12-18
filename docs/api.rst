@@ -197,7 +197,6 @@ Various exceptions, apart from standard python exceptions, that are raised from 
    :nosignatures:
 
    InvalidMeasurement
-   InvalidNameReuse
    InvalidSpecification
    InvalidPatchSet
    InvalidPatchLookup
