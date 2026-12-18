@@ -853,3 +853,53 @@ def test_schema_catch_duplicates(datadir, model_file):
         model_spec = json.load(spec_file)
     with pytest.raises(pyhf.exceptions.InvalidModel):
         pyhf.Model(model_spec)
+
+
+def test_schema_registers_numpy_types_when_other_backend_loaded(monkeypatch):
+    import numpy as np
+
+    from pyhf.schema import validator
+    from pyhf.tensor import _BackendRetriever
+
+    fresh_tensor = _BackendRetriever()
+
+    class _OtherArray:
+        pass
+
+    fresh_tensor._array_types.add(_OtherArray)
+    monkeypatch.setattr(validator, "tensor", fresh_tensor)
+    monkeypatch.setattr(
+        pyhf,
+        "get_backend",
+        lambda: (fresh_tensor.numpy_backend(), None),
+    )
+
+    spec = {
+        "channels": [
+            {
+                "name": "singlechannel",
+                "samples": [
+                    {
+                        "name": "signal",
+                        "data": np.array([10.0]),
+                        "modifiers": [
+                            {"name": "mu", "type": "normfactor", "data": None}
+                        ],
+                    },
+                    {
+                        "name": "background",
+                        "data": np.array([15.0]),
+                        "modifiers": [
+                            {
+                                "name": "uncorr_bkguncrt",
+                                "type": "shapesys",
+                                "data": np.array([5.0]),
+                            }
+                        ],
+                    },
+                ],
+            }
+        ]
+    }
+    assert pyhf.schema.validate(spec, "model.json") is None
+    assert np.ndarray in fresh_tensor.array_types

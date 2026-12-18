@@ -1,26 +1,68 @@
 """The pyhf Command Line Interface."""
 
+import importlib
 import logging
 
 import click
 
-from pyhf import __version__, utils
-from pyhf.cli import complete, infer, patchset, rootio, spec
-from pyhf.cli import utils as utils_cli
-from pyhf.contrib import cli as contrib
+from pyhf._version import version as __version__
 
 logging.basicConfig()
 log = logging.getLogger(__name__)
+
+_LAZY_SUBCOMMANDS = {
+    "json2xml": ("pyhf.cli.rootio", "json2xml"),
+    "xml2json": ("pyhf.cli.rootio", "xml2json"),
+    "inspect": ("pyhf.cli.spec", "inspect"),
+    "prune": ("pyhf.cli.spec", "prune"),
+    "rename": ("pyhf.cli.spec", "rename"),
+    "combine": ("pyhf.cli.spec", "combine"),
+    "digest": ("pyhf.cli.spec", "digest"),
+    "sort": ("pyhf.cli.spec", "sort"),
+    "fit": ("pyhf.cli.infer", "fit"),
+    "cls": ("pyhf.cli.infer", "cls"),
+    "patchset": ("pyhf.cli.patchset", "cli"),
+    "utils": ("pyhf.cli.utils", "cli"),
+    "completions": ("pyhf.cli.complete", "cli"),
+    "contrib": ("pyhf.contrib.cli", "cli"),
+}
+
+
+class _LazyGroup(click.Group):
+    """Defer importing CLI subcommand modules until listed commands are resolved."""
+
+    def __init__(self, *args, lazy_subcommands=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._lazy_subcommands = lazy_subcommands or {}
+
+    def list_commands(self, ctx):
+        names = set(super().list_commands(ctx))
+        names.update(self._lazy_subcommands)
+        return sorted(names)
+
+    def get_command(self, ctx, cmd_name):
+        if cmd_name in self._lazy_subcommands:
+            mod_name, attr_name = self._lazy_subcommands[cmd_name]
+            cmd = getattr(importlib.import_module(mod_name), attr_name)
+            self.add_command(cmd, name=cmd_name)
+            return cmd
+        return super().get_command(ctx, cmd_name)
 
 
 def _print_citation(ctx, param, value):  # noqa: ARG001
     if not value or ctx.resilient_parsing:
         return
+    from pyhf import utils
+
     click.echo(utils.citation())
     ctx.exit()
 
 
-@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+@click.group(
+    cls=_LazyGroup,
+    lazy_subcommands=_LAZY_SUBCOMMANDS,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
 @click.version_option(version=__version__)
 @click.option(
     "--cite",
@@ -34,28 +76,3 @@ def _print_citation(ctx, param, value):  # noqa: ARG001
 )
 def pyhf():
     """Top-level CLI entrypoint."""
-
-
-# pyhf.add_command(rootio.cli)
-pyhf.add_command(rootio.json2xml)
-pyhf.add_command(rootio.xml2json)
-
-# pyhf.add_command(spec.cli)
-pyhf.add_command(spec.inspect)
-pyhf.add_command(spec.prune)
-pyhf.add_command(spec.rename)
-pyhf.add_command(spec.combine)
-pyhf.add_command(spec.digest)
-pyhf.add_command(spec.sort)
-
-# pyhf.add_command(infer.cli)
-pyhf.add_command(infer.fit)
-pyhf.add_command(infer.cls)
-
-pyhf.add_command(patchset.cli)
-
-pyhf.add_command(utils_cli.cli)
-
-pyhf.add_command(complete.cli)
-
-pyhf.add_command(contrib.cli)

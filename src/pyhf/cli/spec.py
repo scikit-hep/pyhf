@@ -1,15 +1,36 @@
 """The pyhf spec CLI subcommand."""
 
+import importlib
 import json
 import logging
 from pathlib import Path
 
 import click
 
-from pyhf import modifiers, parameters, utils
-from pyhf.workspace import Workspace
-
 log = logging.getLogger(__name__)
+
+
+class _LazyChoice(click.Choice):
+    """Click Choice whose choices tuple is resolved on first access."""
+
+    def __init__(self, module_name, attr_name, **kwargs):
+        self._module_name = module_name
+        self._attr_name = attr_name
+        self._loaded_choices = None
+        super().__init__((), **kwargs)
+
+    @property
+    def choices(self):
+        if self._loaded_choices is None:
+            obj = importlib.import_module(self._module_name)
+            for part in self._attr_name.split("."):
+                obj = getattr(obj, part)
+            self._loaded_choices = tuple(obj)
+        return self._loaded_choices
+
+    @choices.setter
+    def choices(self, value):
+        pass
 
 
 @click.group(name="spec")
@@ -62,6 +83,9 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
     """
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
+
+    from pyhf import parameters
+    from pyhf.workspace import Workspace
 
     ws = Workspace(spec)
     default_measurement = ws.get_measurement()
@@ -180,7 +204,7 @@ def inspect(workspace, output_file, measurement):  # noqa: ARG001
     "--modifier-type",
     default=[],
     multiple=True,
-    type=click.Choice(modifiers.histfactory_set),
+    type=_LazyChoice("pyhf.modifiers", "histfactory_set"),
 )
 @click.option("--measurement", default=[], multiple=True, metavar="<MEASUREMENT>...")
 def prune(
@@ -191,6 +215,8 @@ def prune(
 
     See :func:`pyhf.workspace.Workspace.prune` for more information.
     """
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
 
@@ -255,6 +281,8 @@ def rename(workspace, output_file, channel, sample, modifier, measurement):
 
     See :func:`pyhf.workspace.Workspace.rename` for more information.
     """
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
 
@@ -281,7 +309,7 @@ def rename(workspace, output_file, channel, sample, modifier, measurement):
     "-j",
     "--join",
     default="none",
-    type=click.Choice(Workspace.valid_joins),
+    type=_LazyChoice("pyhf.workspace", "Workspace.valid_joins"),
     help="The join operation to apply when combining the two workspaces.",
 )
 @click.option(
@@ -300,6 +328,8 @@ def combine(workspace_one, workspace_two, join, output_file, merge_channels):
 
     See :func:`pyhf.workspace.Workspace.combine` for more information.
     """
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace_one, "r", encoding="utf-8") as specstream:
         spec_one = json.load(specstream)
 
@@ -349,6 +379,9 @@ def digest(workspace, algorithm, output_json):
         $ curl -sL https://raw.githubusercontent.com/scikit-hep/pyhf/main/docs/examples/json/2-bin_1-channel.json | pyhf digest
         sha256:dad8822af55205d60152cbe4303929042dbd9d4839012e055e7c6b6459d68d73
     """
+    from pyhf import utils
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
 
@@ -395,6 +428,8 @@ def sort(workspace, output_file):
 
 
     """
+    from pyhf.workspace import Workspace
+
     with click.open_file(workspace, "r", encoding="utf-8") as specstream:
         spec = json.load(specstream)
 
