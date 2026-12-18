@@ -7,14 +7,15 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Generic, TypeVar, cast
 
 import numpy as np
-from numpy.typing import ArrayLike, DTypeLike, NBitBase, NDArray
+from numpy.typing import ArrayLike, DTypeLike, NBitBase, NDArray  # ty: ignore[deprecated]
 from scipy import special
 from scipy.special import gammaln, xlogy
 from scipy.stats import norm, poisson
 
 from pyhf.typing import Literal, Shape
 
-T = TypeVar("T", bound=NBitBase)
+# NBitBase is deprecated as of NumPy v2.3.0
+T = TypeVar("T", bound=NBitBase)  # ty: ignore[deprecated]
 
 Tensor = NDArray[np.number[T]] | NDArray[np.bool_]
 FloatIntOrBool = Literal["float", "int", "bool"]
@@ -200,7 +201,7 @@ class numpy_backend(Generic[T]):
 
     def tolist(self, tensor_in: Tensor[T] | list[T]) -> list[T]:
         try:
-            return tensor_in.tolist()  # type: ignore[union-attr,no-any-return]
+            return tensor_in.tolist()  # type: ignore[union-attr,no-any-return]  # ty: ignore[missing-union-attribute]
         except AttributeError:
             if isinstance(tensor_in, list):
                 return tensor_in
@@ -476,7 +477,12 @@ class numpy_backend(Generic[T]):
         """
         _n = np.asarray(n)
         _lam = np.asarray(lam)
-        return cast("ArrayLike", np.exp(xlogy(_n, _lam) - _lam - gammaln(_n + 1)))
+        # TODO: np.add(_n, 1) is equivalent to _n + 1, but the NumPy v2.4 stubs
+        # (used for Python 3.11) cannot type the + operator here, causing ty to
+        # error. Revert to _n + 1 once Python 3.11 support is dropped.
+        return cast(
+            "ArrayLike", np.exp(xlogy(_n, _lam) - _lam - gammaln(np.add(_n, 1)))
+        )
 
     def normal_logpdf(self, x: Tensor[T], mu: Tensor[T], sigma: Tensor[T]) -> ArrayLike:
         # this is much faster than

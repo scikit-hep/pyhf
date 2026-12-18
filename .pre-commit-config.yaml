@@ -2,6 +2,10 @@ ci:
   autoupdate_commit_msg: "chore: [pre-commit.ci] pre-commit autoupdate"
   autofix_commit_msg: "style: pre-commit fixes"
   autoupdate_schedule: monthly
+  # ty needs network access when the hook runs, which pre-commit.ci disables
+  # See https://github.com/astral-sh/ty-pre-commit#readme
+  # and https://github.com/pre-commit-ci/issues/issues/47#issuecomment-804481763
+  skip: [ty]
 
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
@@ -36,17 +40,32 @@ repos:
     - id: rst-inline-touching-normal
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: "v0.17.3"
+  rev: "v0.17.6"
   hooks:
     - id: ruff-check
       args: ["--fix", "--show-fixes"]
     - id: ruff-format
 
 - repo: https://github.com/adamchainz/blacken-docs
-  rev: "1.20.0"
+  rev: "1.21.0"
   hooks:
     - id: blacken-docs
       additional_dependencies: [black==26.10.0]
+
+-   repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.2.0
+    # check the oldest and newest supported Pythons
+    # ty resolves dependencies from pyproject.toml; additional_dependencies are not used
+    hooks:
+      - id: ty
+        name: ty with Python 3.11
+        # --isolated to not create a uv.lock or .venv in the project
+        # --no-default-groups --extra all to only install the runtime dependencies
+        args: ["--isolated", "--no-default-groups", "--extra=all", "--python=3.11"]
+
+      - id: ty
+        name: ty with Python 3.15
+        args: ["--isolated", "--no-default-groups", "--extra=all", "--python=3.15"]
 
 -   repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
@@ -76,7 +95,7 @@ repos:
       args: ["-w", "-L", "hist,gaus"]
 
 - repo: https://github.com/python-jsonschema/check-jsonschema
-  rev: 0.39.0
+  rev: 0.40.0
   hooks:
     - id: check-readthedocs
       args: ["--verbose"]
@@ -84,7 +103,7 @@ repos:
       args: ["--verbose"]
 
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: v1.31.1
+  rev: v1.33.1
   hooks:
       # use default 'regular' persona
     - id: zizmor
