@@ -259,6 +259,64 @@ def test_prune_modifier_type(workspace_factory):
     assert modifier_type not in [item[1] for item in new_ws.modifiers]
 
 
+def test_prune_modifier_type_shared_name():
+    spec = {
+        "channels": [
+            {
+                "name": "c",
+                "samples": [
+                    {
+                        "name": "sig",
+                        "data": [10.0, 10.0],
+                        "modifiers": [
+                            {"name": "mu", "type": "normfactor", "data": None}
+                        ],
+                    },
+                    {
+                        "name": "bkg",
+                        "data": [50.0, 50.0],
+                        "modifiers": [
+                            {
+                                "name": "jes",
+                                "type": "histosys",
+                                "data": {
+                                    "lo_data": [45.0, 55.0],
+                                    "hi_data": [55.0, 45.0],
+                                },
+                            },
+                            {
+                                "name": "jes",
+                                "type": "normsys",
+                                "data": {"lo": 0.9, "hi": 1.1},
+                            },
+                        ],
+                    },
+                ],
+            }
+        ],
+        "measurements": [{"name": "m", "config": {"poi": "mu", "parameters": []}}],
+        "observations": [{"name": "c", "data": [60.0, 60.0]}],
+        "version": "1.0.0",
+    }
+    ws = pyhf.Workspace(spec)
+    assert ws.modifiers == [
+        ("jes", "histosys"),
+        ("jes", "normsys"),
+        ("mu", "normfactor"),
+    ]
+
+    pruned_histosys = ws.prune(modifier_types=["histosys"])
+    assert pruned_histosys.modifiers == [("jes", "normsys"), ("mu", "normfactor")]
+    assert "jes" in pruned_histosys.model().config.parameters
+
+    pruned_normsys = ws.prune(modifier_types=["normsys"])
+    assert pruned_normsys.modifiers == [("jes", "histosys"), ("mu", "normfactor")]
+    assert "jes" in pruned_normsys.model().config.parameters
+
+    with pytest.raises(pyhf.exceptions.InvalidWorkspaceOperation):
+        ws.prune(modifier_types=["shapesys"])
+
+
 def test_prune_measurements(workspace_factory):
     ws = workspace_factory()
     measurement = ws.measurement_names[0]

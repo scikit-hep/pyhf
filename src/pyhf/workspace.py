@@ -536,13 +536,16 @@ class Workspace(_ChannelSummaryMixin, dict):
         rename_channels = {} if rename_channels is None else rename_channels
         rename_measurements = {} if rename_measurements is None else rename_measurements
 
+        modifier_types = {mtype for _, mtype in self.modifiers}
+        modifier_names = {mname for mname, _ in self.modifiers}
+
         for modifier_type in prune_modifier_types:
-            if modifier_type not in dict(self.modifiers).values():
+            if modifier_type not in modifier_types:
                 msg = f"{modifier_type} is not one of the modifier types in this workspace."
                 raise exceptions.InvalidWorkspaceOperation(msg)
 
         for modifier_name in (*prune_modifiers, *rename_modifiers):
-            if modifier_name not in dict(self.modifiers):
+            if modifier_name not in modifier_names:
                 msg = f"{modifier_name} is not one of the modifiers in this workspace."
                 raise exceptions.InvalidWorkspaceOperation(msg)
 
