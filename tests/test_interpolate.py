@@ -259,9 +259,15 @@ def test_invalid_interpcode():
 
 
 @pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
-@pytest.mark.parametrize("lo", [0.0, -0.2])
+@pytest.mark.parametrize(
+    ("lo", "expected_mid"),
+    [
+        (0.0, (0.3047966699843081, 1.193664108692586)),
+        (-0.2, (0.1676872949843078, 1.215148483692586)),
+    ],
+)
 @pytest.mark.usefixtures("backend")
-def test_code4_nonpositive_down_variation(do_tensorized_calc, lo):
+def test_code4_nonpositive_down_variation(do_tensorized_calc, lo, expected_mid):
     histogramssets = [[[[lo], [1.0], [1.2]]]]
     alphasets = pyhf.tensorlib.astensor([[-1.0, -0.5, 0.0, 0.5, 1.0]])
 
@@ -271,7 +277,9 @@ def test_code4_nonpositive_down_variation(do_tensorized_calc, lo):
     results = np.asarray(pyhf.tensorlib.tolist(interpolator(alphasets))).ravel()
 
     assert np.all(np.isfinite(results))
-    assert results == pytest.approx([lo, results[1], 1.0, results[3], 1.2], abs=1e-12)
+    assert results == pytest.approx(
+        [lo, expected_mid[0], 1.0, expected_mid[1], 1.2], abs=1e-12
+    )
 
 
 @pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
@@ -286,7 +294,9 @@ def test_code4_nonpositive_up_variation(do_tensorized_calc):
     results = np.asarray(pyhf.tensorlib.tolist(interpolator(alphasets))).ravel()
 
     assert np.all(np.isfinite(results))
-    assert results == pytest.approx([0.8, results[1], 1.0, results[3], 0.0], abs=1e-12)
+    assert results == pytest.approx(
+        [0.8, 1.0137252306020836, 1.0, 0.32565053138644684, 0.0], abs=1e-12
+    )
 
 
 def test_code4_fast_slow_consistency_nonpositive():
