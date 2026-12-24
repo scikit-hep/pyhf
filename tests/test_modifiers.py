@@ -36,7 +36,7 @@ def test_shapefactor_build():
     assert model
 
 
-@pytest.mark.parametrize("nbins_CR,nbins_SR", [(2, 3), (3, 2)])
+@pytest.mark.parametrize(("nbins_CR", "nbins_SR"), [(2, 3), (3, 2)])
 def test_shared_shapefactor_different_nbins(nbins_CR, nbins_SR):
     spec = {
         "channels": [
