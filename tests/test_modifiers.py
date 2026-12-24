@@ -61,7 +61,9 @@ def test_shared_shapefactor_different_nbins(nbins_CR, nbins_SR):
     assert model.config.npars == 3
     expected = model.expected_actualdata([1.0, 2.0, 3.0])
     assert pyhf.tensorlib.tolist(expected) == [
-        10.0 * factor for nbins in (nbins_CR, nbins_SR) for factor in range(1, nbins + 1)
+        10.0 * factor
+        for nbins in (nbins_CR, nbins_SR)
+        for factor in range(1, nbins + 1)
     ]
 
 
