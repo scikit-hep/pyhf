@@ -11,6 +11,11 @@ from pyhf.tensor.manager import get_backend
 log = logging.getLogger(__name__)
 
 
+def _safe_log(backend, deltas, ones, zeros):
+    safe_deltas = backend.where(deltas > 0, deltas, ones)
+    return backend.where(deltas > 0, backend.log(safe_deltas), zeros)
+
+
 class code4:
     r"""
     The polynomial interpolation and exponential extrapolation strategy.
@@ -112,16 +117,21 @@ class code4:
                 ],
             ]
         )
+        zeros = default_backend.zeros(default_backend.shape(self._deltas_up))
+        log_deltas_up = _safe_log(
+            default_backend, self._deltas_up, self._broadcast_helper, zeros
+        )
+        log_deltas_dn = _safe_log(
+            default_backend, self._deltas_dn, self._broadcast_helper, zeros
+        )
         b = default_backend.stack(
             [
                 deltas_up_alpha0 - self._broadcast_helper,
                 deltas_dn_alpha0 - self._broadcast_helper,
-                default_backend.log(self._deltas_up) * deltas_up_alpha0,
-                -default_backend.log(self._deltas_dn) * deltas_dn_alpha0,
-                default_backend.power(default_backend.log(self._deltas_up), 2)
-                * deltas_up_alpha0,
-                default_backend.power(default_backend.log(self._deltas_dn), 2)
-                * deltas_dn_alpha0,
+                log_deltas_up * deltas_up_alpha0,
+                -log_deltas_dn * deltas_dn_alpha0,
+                default_backend.power(log_deltas_up, 2) * deltas_up_alpha0,
+                default_backend.power(log_deltas_dn, 2) * deltas_dn_alpha0,
             ]
         )
         self._coefficients = default_backend.einsum(
@@ -288,13 +298,15 @@ class _slow_code4:
         elif -self.alpha0 < alpha < self.alpha0:
             delta_up_alpha0 = math.pow(delta_up, self.alpha0)
             delta_down_alpha0 = math.pow(delta_down, self.alpha0)
+            log_up = math.log(delta_up) if delta_up > 0 else 0.0
+            log_down = math.log(delta_down) if delta_down > 0 else 0.0
             b = [
                 delta_up_alpha0 - 1,
                 delta_down_alpha0 - 1,
-                math.log(delta_up) * delta_up_alpha0,
-                -math.log(delta_down) * delta_down_alpha0,
-                math.pow(math.log(delta_up), 2) * delta_up_alpha0,
-                math.pow(math.log(delta_down), 2) * delta_down_alpha0,
+                log_up * delta_up_alpha0,
+                -log_down * delta_down_alpha0,
+                math.pow(log_up, 2) * delta_up_alpha0,
+                math.pow(log_down, 2) * delta_down_alpha0,
             ]
             A_inverse = [
                 [
