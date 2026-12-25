@@ -256,3 +256,61 @@ def test_invalid_interpcode():
 
     with pytest.raises(pyhf.exceptions.InvalidInterpCode):
         pyhf.interpolators.get(-1)
+
+
+@pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
+@pytest.mark.parametrize(
+    ("lo", "expected_mid"),
+    [
+        (0.0, (0.3047966699843081, 1.193664108692586)),
+        (-0.2, (0.1676872949843078, 1.215148483692586)),
+    ],
+)
+@pytest.mark.usefixtures("backend")
+def test_code4_nonpositive_down_variation(do_tensorized_calc, lo, expected_mid):
+    histogramssets = [[[[lo], [1.0], [1.2]]]]
+    alphasets = pyhf.tensorlib.astensor([[-1.0, -0.5, 0.0, 0.5, 1.0]])
+
+    interpolator = pyhf.interpolators.get(4, do_tensorized_calc=do_tensorized_calc)(
+        histogramssets, subscribe=False
+    )
+    results = np.asarray(pyhf.tensorlib.tolist(interpolator(alphasets))).ravel()
+
+    assert np.all(np.isfinite(results))
+    assert results == pytest.approx(
+        [lo, expected_mid[0], 1.0, expected_mid[1], 1.2], abs=1e-12
+    )
+
+
+@pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
+@pytest.mark.usefixtures("backend")
+def test_code4_nonpositive_up_variation(do_tensorized_calc):
+    histogramssets = [[[[0.8], [1.0], [0.0]]]]
+    alphasets = pyhf.tensorlib.astensor([[-1.0, -0.5, 0.0, 0.5, 1.0]])
+
+    interpolator = pyhf.interpolators.get(4, do_tensorized_calc=do_tensorized_calc)(
+        histogramssets, subscribe=False
+    )
+    results = np.asarray(pyhf.tensorlib.tolist(interpolator(alphasets))).ravel()
+
+    assert np.all(np.isfinite(results))
+    assert results == pytest.approx(
+        [0.8, 1.0137252306020836, 1.0, 0.32565053138644684, 0.0], abs=1e-12
+    )
+
+
+def test_code4_fast_slow_consistency_nonpositive():
+    histogramssets = [
+        [[[0.0], [1.0], [1.2]], [[-0.2], [1.0], [1.2]], [[0.8], [1.0], [0.0]]]
+    ]
+    alphasets = pyhf.tensorlib.astensor([[-0.5, 0.0, 0.5]])
+
+    slow = pyhf.interpolators.get(4, do_tensorized_calc=False)(
+        histogramssets, subscribe=False
+    )
+    fast = pyhf.interpolators.get(4, do_tensorized_calc=True)(
+        histogramssets, subscribe=False
+    )
+    slow_res = np.asarray(pyhf.tensorlib.tolist(slow(alphasets))).ravel()
+    fast_res = np.asarray(pyhf.tensorlib.tolist(fast(alphasets))).ravel()
+    assert slow_res == pytest.approx(fast_res, abs=1e-12)
