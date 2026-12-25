@@ -46,10 +46,11 @@ class shapefactor_builder:
         moddata = self.collect(thismod, nom)
         self.builder_data[key][sample]["data"]["mask"] += moddata["mask"]
         if thismod:
-            self.required_parsets.setdefault(
-                thismod["name"],
-                [required_parset(defined_samp["data"], thismod["data"])],
-            )
+            parset = required_parset(defined_samp["data"], thismod["data"])
+            current = self.required_parsets.setdefault(thismod["name"], [parset])
+            # channels sharing the modifier may differ in bin count: keep the longest
+            if parset["n_parameters"] > current[0]["n_parameters"]:
+                current[0] = parset
 
     def finalize(self):
         return self.builder_data

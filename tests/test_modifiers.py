@@ -36,6 +36,37 @@ def test_shapefactor_build():
     assert model
 
 
+@pytest.mark.parametrize(("nbins_CR", "nbins_SR"), [(2, 3), (3, 2)])
+def test_shared_shapefactor_different_nbins(nbins_CR, nbins_SR):
+    spec = {
+        "channels": [
+            {
+                "name": name,
+                "samples": [
+                    {
+                        "name": "bkg",
+                        "data": [10.0] * nbins,
+                        "modifiers": [
+                            {"name": "shape", "type": "shapefactor", "data": None}
+                        ],
+                    }
+                ],
+            }
+            for name, nbins in [("CR", nbins_CR), ("SR", nbins_SR)]
+        ]
+    }
+
+    model = pyhf.Model(spec, poi_name=None)
+
+    assert model.config.npars == 3
+    expected = model.expected_actualdata([1.0, 2.0, 3.0])
+    assert pyhf.tensorlib.tolist(expected) == [
+        10.0 * factor
+        for nbins in (nbins_CR, nbins_SR)
+        for factor in range(1, nbins + 1)
+    ]
+
+
 def test_staterror_holes():
     spec = {
         "channels": [
