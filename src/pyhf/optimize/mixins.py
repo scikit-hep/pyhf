@@ -6,7 +6,6 @@ import numpy as np
 
 from pyhf import exceptions
 from pyhf.optimize.common import shim
-from pyhf.tensor.manager import get_backend
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +74,8 @@ class OptimizerMixin:
         Returns:
             fitresult (scipy.optimize.OptimizeResult): A modified version of the fit result.
         """
+        from pyhf.tensor.manager import get_backend
+
         tensorlib, _ = get_backend()
 
         # stitch in missing parameters (e.g. fixed parameters)
@@ -166,6 +167,8 @@ class OptimizerMixin:
                 - result (:class:`scipy.optimize.OptimizeResult`): if ``return_result_obj`` flagged
         """
         # Configure do_grad based on backend "automagically" if not set by user
+        from pyhf.tensor.manager import get_backend
+
         tensorlib, _ = get_backend()
         do_grad = tensorlib.default_do_grad if do_grad is None else do_grad
 
