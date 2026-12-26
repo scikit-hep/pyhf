@@ -88,7 +88,6 @@ def test_contrib_exceptions_public_api():
         "InvalidMeasurement",
         "InvalidModel",
         "InvalidModifier",
-        "InvalidNameReuse",
         "InvalidOptimizer",
         "InvalidPatchLookup",
         "InvalidPatchSet",
