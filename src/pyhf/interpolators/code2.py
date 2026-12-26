@@ -21,7 +21,11 @@ class code2:
     with
 
     .. math::
-        I_\text{quad.|lin.}(\alpha; I^0, I^+, I^-) = \begin{cases} (b + 2a)(\alpha - 1) \qquad \alpha \geq 1\\  a\alpha^2 + b\alpha \qquad |\alpha| < 1 \\ (b - 2a)(\alpha + 1) \qquad \alpha < -1 \end{cases}
+        I_\text{quad.|lin.}(\alpha; I^0, I^+, I^-) = \begin{cases}
+            (b + 2a)(\alpha - 1) + I^+ - I^0 & \alpha > 1 \\
+            a\alpha^2 + b\alpha & |\alpha| \leq 1 \\
+            (b - 2a)(\alpha + 1) + I^- - I^0 & \alpha < -1
+        \end{cases}
 
     and
 
@@ -88,14 +92,16 @@ class code2:
         # a: alpha variation
         # h: histogram affected by modifier
         # b: bin of histogram
-        value_gt1 = tensorlib.einsum(
-            "sa,shb->shab", alphasets - self.mask_on, self.b_plus_2a
+        # Both tangents at alpha = +/-1 have intercept -a. Broadcast over alpha.
+        intercept = -self.a[:, :, None, :]
+        value_gt1 = (
+            tensorlib.einsum("sa,shb->shab", alphasets, self.b_plus_2a) + intercept
         )
         value_btwn = tensorlib.einsum(
             "sa,sa,shb->shab", alphasets, alphasets, self.a
         ) + tensorlib.einsum("sa,shb->shab", alphasets, self.b)
-        value_lt1 = tensorlib.einsum(
-            "sa,shb->shab", alphasets + self.mask_on, self.b_minus_2a
+        value_lt1 = (
+            tensorlib.einsum("sa,shb->shab", alphasets, self.b_minus_2a) + intercept
         )
 
         masks_gt1 = tensorlib.astensor(
@@ -112,12 +118,12 @@ class code2:
         )
 
         # first, build a result where:
-        #       alpha > 1   : fill with (b+2a)(alpha - 1)
+        #       alpha > 1   : fill with (b+2a)alpha - a
         #   not(alpha > 1)  : fill with (a * alpha^2 + b * alpha)
         results_gt1_btwn = tensorlib.where(masks_gt1, value_gt1, value_btwn)
         # then, build a result where:
         #      alpha >= -1  : do nothing (fill with previous result)
-        #   not(alpha >= -1): fill with (b-2a)(alpha + 1)
+        #   not(alpha >= -1): fill with (b-2a)alpha - a
         return tensorlib.where(masks_not_lt1, results_gt1_btwn, value_lt1)
 
 
@@ -126,11 +132,11 @@ class _slow_code2:
         a = 0.5 * (up + down) - nom
         b = 0.5 * (up - down)
         if alpha > 1:
-            delta = (b + 2 * a) * (alpha - 1)
+            delta = (b + 2 * a) * (alpha - 1) + (up - nom)
         elif -1 <= alpha <= 1:
             delta = a * alpha * alpha + b * alpha
         else:
-            delta = (b - 2 * a) * (alpha + 1)
+            delta = (b - 2 * a) * (alpha + 1) + (down - nom)
         return delta
 
     def __init__(self, histogramssets, subscribe=True):  # noqa: ARG002
