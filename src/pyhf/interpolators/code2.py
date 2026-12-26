@@ -49,6 +49,8 @@ class code2:
         self._b = 0.5 * (self._histogramssets[:, :, 2] - self._histogramssets[:, :, 0])
         self._b_plus_2a = self._b + 2 * self._a
         self._b_minus_2a = self._b - 2 * self._a
+        self._deltas_up = self._histogramssets[:, :, 2] - self._histogramssets[:, :, 1]
+        self._deltas_dn = self._histogramssets[:, :, 0] - self._histogramssets[:, :, 1]
         self._broadcast_helper = default_backend.ones(default_backend.shape(self._a))
         self._precompute()
         if subscribe:
@@ -60,6 +62,8 @@ class code2:
         self.b = tensorlib.astensor(self._b)
         self.b_plus_2a = tensorlib.astensor(self._b_plus_2a)
         self.b_minus_2a = tensorlib.astensor(self._b_minus_2a)
+        self.deltas_up = tensorlib.astensor(self._deltas_up)[:, :, None, :]
+        self.deltas_dn = tensorlib.astensor(self._deltas_dn)[:, :, None, :]
         # make up the masks correctly
         self.broadcast_helper = tensorlib.astensor(self._broadcast_helper)
         self.mask_on = tensorlib.ones(self.alphasets_shape)
@@ -92,16 +96,17 @@ class code2:
         # a: alpha variation
         # h: histogram affected by modifier
         # b: bin of histogram
-        # Both tangents at alpha = +/-1 have intercept -a. Broadcast over alpha.
-        intercept = -self.a[:, :, None, :]
+        # Anchor each tangent at its endpoint to avoid cancellation near +/-1.
         value_gt1 = (
-            tensorlib.einsum("sa,shb->shab", alphasets, self.b_plus_2a) + intercept
+            tensorlib.einsum("sa,shb->shab", alphasets - self.mask_on, self.b_plus_2a)
+            + self.deltas_up
         )
         value_btwn = tensorlib.einsum(
             "sa,sa,shb->shab", alphasets, alphasets, self.a
         ) + tensorlib.einsum("sa,shb->shab", alphasets, self.b)
         value_lt1 = (
-            tensorlib.einsum("sa,shb->shab", alphasets, self.b_minus_2a) + intercept
+            tensorlib.einsum("sa,shb->shab", alphasets + self.mask_on, self.b_minus_2a)
+            + self.deltas_dn
         )
 
         masks_gt1 = tensorlib.astensor(
@@ -117,13 +122,8 @@ class code2:
             dtype="bool",
         )
 
-        # first, build a result where:
-        #       alpha > 1   : fill with (b+2a)alpha - a
-        #   not(alpha > 1)  : fill with (a * alpha^2 + b * alpha)
+        # Use the quadratic between the two linear tails.
         results_gt1_btwn = tensorlib.where(masks_gt1, value_gt1, value_btwn)
-        # then, build a result where:
-        #      alpha >= -1  : do nothing (fill with previous result)
-        #   not(alpha >= -1): fill with (b-2a)alpha - a
         return tensorlib.where(masks_not_lt1, results_gt1_btwn, value_lt1)
 
 

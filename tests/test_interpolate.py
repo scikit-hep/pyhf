@@ -228,6 +228,25 @@ def test_code2_validation(backend, do_tensorized_calc):  # noqa: ARG001
 
 
 @pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
+@pytest.mark.usefixtures("backend")
+def test_code2_extrapolation_near_zero_yield(do_tensorized_calc):
+    # Each bin has a zero endpoint opposite a much larger variation.
+    histogramssets = [[[[0.0, 1e6], [1.0, 1.0], [1e6, 0.0]]]]
+    interpolator = pyhf.interpolators.get(2, do_tensorized_calc=do_tensorized_calc)(
+        histogramssets, subscribe=False
+    )
+    alpha = 1.0 + 1e-15
+    alphasets = pyhf.tensorlib.astensor([[-alpha, alpha]])
+    yields = 1.0 + np.asarray(interpolator(alphasets))
+
+    # Both tangents rise from zero with slope magnitude 499998.
+    expected = 499998.0 * (alpha - 1.0)
+    np.testing.assert_allclose(
+        [yields[0, 0, 0, 0], yields[0, 0, 1, 1]], expected, rtol=1e-12, atol=0
+    )
+
+
+@pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
 def test_code2_fast_slow_consistency_extrapolation(
     backend,  # noqa: ARG001
     do_tensorized_calc,  # noqa: ARG001
