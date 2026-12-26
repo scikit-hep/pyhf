@@ -1,16 +1,25 @@
 import json
 import logging
-import shlex
 import sys
 import tarfile
 import time
 from importlib import import_module, reload
+from pathlib import Path
 from unittest import mock
 
 import pytest
 from click.testing import CliRunner
 
 import pyhf
+
+_EXAMPLE_XML2JSON = (
+    "pyhf",
+    "xml2json",
+    "validation/xmlimport_input/config/example.xml",
+    "--basedir",
+    "validation/xmlimport_input/",
+)
+_PATCHSET_FIXTURES = Path(__file__).with_name("test_patchset")
 
 
 @pytest.fixture
@@ -25,9 +34,9 @@ def tarfile_path(tmp_path):
 
 
 def test_version(script_runner):
-    command = "pyhf --version"
+    command = ["pyhf", "--version"]
     start = time.time()
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
     end = time.time()
     elapsed = end - start
     assert ret.success
@@ -39,9 +48,9 @@ def test_version(script_runner):
 
 @pytest.mark.parametrize("flag", ["--cite", "--citation"])
 def test_citation(script_runner, flag):
-    command = f"pyhf {flag}"
+    command = ["pyhf", flag]
     start = time.time()
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
     end = time.time()
     elapsed = end - start
     assert ret.success
@@ -54,7 +63,7 @@ def test_citation(script_runner, flag):
 
 
 def test_utils_environment(script_runner):
-    ret = script_runner.run(shlex.split("pyhf utils environment"))
+    ret = script_runner.run(["pyhf", "utils", "environment"])
     assert ret.success
     assert ret.stderr == ""
     assert f"* pyhf version: {pyhf.__version__}" in ret.stdout
@@ -63,10 +72,8 @@ def test_utils_environment(script_runner):
 
 
 def test_utils_environment_output_file(tmp_path, script_runner):
-    outfile = tmp_path / "environment.md"
-    ret = script_runner.run(
-        shlex.split(f"pyhf utils environment --output-file {outfile}")
-    )
+    outfile = tmp_path / "environment information.md"
+    ret = script_runner.run(["pyhf", "utils", "environment", "--output-file", outfile])
     assert ret.success
     assert ret.stderr == ""
     assert ret.stdout == ""
@@ -77,8 +84,8 @@ def test_utils_environment_output_file(tmp_path, script_runner):
 # see test_import.py for the same (detailed) test
 def test_import_prepHistFactory(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
     assert ret.success
     assert ret.stdout == ""
     assert ret.stderr == ""
@@ -90,16 +97,16 @@ def test_import_prepHistFactory(tmp_path, script_runner):
 
 def test_import_prepHistFactory_withProgress(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
     assert ret.success
     assert ret.stdout == ""
     assert ret.stderr != ""
 
 
 def test_import_prepHistFactory_stdout(script_runner):
-    command = "pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON]
+    ret = script_runner.run(command)
     assert ret.success
     assert ret.stdout != ""
     assert ret.stderr != ""
@@ -109,11 +116,11 @@ def test_import_prepHistFactory_stdout(script_runner):
 
 def test_import_prepHistFactory_and_fit(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf fit {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "fit", temp]
+    ret = script_runner.run(command)
 
     assert ret.success
     ret_json = json.loads(ret.stdout)
@@ -127,8 +134,8 @@ def test_import_prepHistFactory_and_fit(tmp_path, script_runner):
         "LogNormExample",
         "ConstExample",
     ]:
-        command = f"pyhf fit {temp} --value --measurement {measurement:s}"
-        ret = script_runner.run(shlex.split(command))
+        command = ["pyhf", "fit", temp, "--value", "--measurement", measurement]
+        ret = script_runner.run(command)
 
         assert ret.success
         ret_json = json.loads(ret.stdout)
@@ -138,8 +145,8 @@ def test_import_prepHistFactory_and_fit(tmp_path, script_runner):
 
         tmp_out = tmp_path.joinpath(f"{measurement:s}_output.json")
         # make sure output file works too
-        command += f" --output-file {tmp_out}"
-        ret = script_runner.run(shlex.split(command))
+        command += ["--output-file", tmp_out]
+        ret = script_runner.run(command)
         assert ret.success
         ret_json = json.loads(tmp_out.read_text())
         assert "mle_parameters" in ret_json
@@ -148,11 +155,11 @@ def test_import_prepHistFactory_and_fit(tmp_path, script_runner):
 
 def test_import_prepHistFactory_and_cls(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf cls {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "cls", temp]
+    ret = script_runner.run(command)
 
     assert ret.success
     d = json.loads(ret.stdout)
@@ -166,8 +173,8 @@ def test_import_prepHistFactory_and_cls(tmp_path, script_runner):
         "LogNormExample",
         "ConstExample",
     ]:
-        command = f"pyhf cls {temp} --measurement {measurement:s}"
-        ret = script_runner.run(shlex.split(command))
+        command = ["pyhf", "cls", temp, "--measurement", measurement]
+        ret = script_runner.run(command)
 
         assert ret.success
         d = json.loads(ret.stdout)
@@ -177,8 +184,8 @@ def test_import_prepHistFactory_and_cls(tmp_path, script_runner):
 
         tmp_out = tmp_path.joinpath(f"{measurement:s}_output.json")
         # make sure output file works too
-        command += f" --output-file {tmp_out}"
-        ret = script_runner.run(shlex.split(command))
+        command += ["--output-file", tmp_out]
+        ret = script_runner.run(command)
         assert ret.success
         d = json.loads(tmp_out.read_text())
         assert "CLs_obs" in d
@@ -186,12 +193,23 @@ def test_import_prepHistFactory_and_cls(tmp_path, script_runner):
 
 
 def test_import_usingMounts(datadir, tmp_path, script_runner):
-    data = datadir.joinpath("xmlimport_absolutePaths")
+    data = Path("xmlimport_absolutePaths")
 
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json --hide-progress -v {data}:/absolute/path/to -v {data}:/another/absolute/path/to --output-file {temp} {data.joinpath('config/example.xml')}"
+    command = [
+        "pyhf",
+        "xml2json",
+        "--hide-progress",
+        "-v",
+        f"{data}:/absolute/path/to",
+        "-v",
+        f"{data}:/another/absolute/path/to",
+        "--output-file",
+        temp,
+        data.joinpath("config/example.xml"),
+    ]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command, cwd=datadir)
     assert ret.success
     assert ret.stdout == ""
     assert ret.stderr == ""
@@ -202,12 +220,23 @@ def test_import_usingMounts(datadir, tmp_path, script_runner):
 
 
 def test_import_usingMounts_badDelimitedPaths(datadir, tmp_path, script_runner):
-    data = datadir.joinpath("xmlimport_absolutePaths")
+    data = Path("xmlimport_absolutePaths")
 
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json --hide-progress -v {data}::/absolute/path/to -v {data}/another/absolute/path/to --output-file {temp} {data.joinpath('config/example.xml')}"
+    command = [
+        "pyhf",
+        "xml2json",
+        "--hide-progress",
+        "-v",
+        f"{data}::/absolute/path/to",
+        "-v",
+        f"{data}/another/absolute/path/to",
+        "--output-file",
+        temp,
+        data.joinpath("config/example.xml"),
+    ]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command, cwd=datadir)
     assert not ret.success
     assert ret.stdout == ""
     assert "is not a valid colon-separated option" in ret.stderr
@@ -216,11 +245,11 @@ def test_import_usingMounts_badDelimitedPaths(datadir, tmp_path, script_runner):
 @pytest.mark.parametrize("backend", ["numpy", "jax"])
 def test_fit_backend_option(tmp_path, script_runner, backend):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf fit --backend {backend:s} {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "fit", "--backend", backend, temp]
+    ret = script_runner.run(command)
 
     assert ret.success
     ret_json = json.loads(ret.stdout)
@@ -231,11 +260,11 @@ def test_fit_backend_option(tmp_path, script_runner, backend):
 @pytest.mark.parametrize("backend", ["numpy", "jax"])
 def test_cls_backend_option(tmp_path, script_runner, backend):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf cls --backend {backend:s} {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "cls", "--backend", backend, temp]
+    ret = script_runner.run(command)
 
     assert ret.success
     d = json.loads(ret.stdout)
@@ -246,14 +275,14 @@ def test_cls_backend_option(tmp_path, script_runner, backend):
 
 def test_import_and_export(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
     output_dir_path = tmp_path / "output"
     output_dir_path.mkdir()
 
-    command = f"pyhf json2xml {temp} --output-dir {output_dir_path}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "json2xml", temp, "--output-dir", output_dir_path]
+    ret = script_runner.run(command)
     assert ret.success
 
 
@@ -265,36 +294,52 @@ def test_patch(tmp_path, script_runner):
     """)
 
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf fit {temp} --patch {patch}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "fit", temp, "--patch", patch]
+    ret = script_runner.run(command)
     assert ret.success
 
-    command = f"pyhf cls {temp} --patch {patch}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "cls", temp, "--patch", patch]
+    ret = script_runner.run(command)
     assert ret.success
 
     output_dir_path = tmp_path / "output_1"
     output_dir_path.mkdir(exist_ok=True)
 
-    command = f"pyhf json2xml {temp} --output-dir {output_dir_path} --patch {patch}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "json2xml",
+        temp,
+        "--output-dir",
+        output_dir_path,
+        "--patch",
+        patch,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
-    command = f"pyhf cls {temp} --patch -"
+    command = ["pyhf", "cls", temp, "--patch", "-"]
 
     with patch.open() as patch_stdin:
-        ret = script_runner.run(shlex.split(command), stdin=patch_stdin)
+        ret = script_runner.run(command, stdin=patch_stdin)
     assert ret.success
 
     output_dir_path = tmp_path / "output_2"
     output_dir_path.mkdir(exist_ok=True)
 
-    command = f"pyhf json2xml {temp} --output-dir {output_dir_path} --patch -"
+    command = [
+        "pyhf",
+        "json2xml",
+        temp,
+        "--output-dir",
+        output_dir_path,
+        "--patch",
+        "-",
+    ]
     with patch.open() as patch_stdin:
-        ret = script_runner.run(shlex.split(command), stdin=patch_stdin)
+        ret = script_runner.run(command, stdin=patch_stdin)
     assert ret.success
 
 
@@ -304,43 +349,51 @@ def test_patch_fail(tmp_path, script_runner):
     patch.write_text("""not,json""")
 
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f"pyhf cls {temp} --patch {patch}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "cls", temp, "--patch", patch]
+    ret = script_runner.run(command)
     assert not ret.success
 
     output_dir_path = tmp_path / "output"
     output_dir_path.mkdir()
 
-    command = f"pyhf json2xml {temp} --output-dir {output_dir_path} --patch {patch}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "json2xml",
+        temp,
+        "--output-dir",
+        output_dir_path,
+        "--patch",
+        patch,
+    ]
+    ret = script_runner.run(command)
     assert not ret.success
 
 
 def test_bad_measurement_name(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    command = f'pyhf cls {temp} --measurement "a-fake-measurement-name"'
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "cls", temp, "--measurement", "a-fake-measurement-name"]
+    ret = script_runner.run(command)
     assert not ret.success
     # assert 'no measurement by name' in ret.stderr  # numpy swallows the log.error() here, dunno why
 
 
 def test_testpoi(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
     pois = [1.0, 0.5, 0.001]
     results_exp = []
     results_obs = []
     for test_poi in pois:
-        command = f"pyhf cls {temp} --test-poi {test_poi:f}"
-        ret = script_runner.run(shlex.split(command))
+        command = ["pyhf", "cls", temp, "--test-poi", f"{test_poi:f}"]
+        ret = script_runner.run(command)
 
         assert ret.success
         d = json.loads(ret.stdout)
@@ -367,12 +420,12 @@ def test_testpoi(tmp_path, script_runner):
 )
 def test_fit_optimizer(tmp_path, script_runner, optimizer, opts, success):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    optconf = " ".join(f"--optconf {opt}" for opt in opts)
-    command = f"pyhf fit --optimizer {optimizer} {optconf} {temp}"
-    ret = script_runner.run(shlex.split(command))
+    optconf = [arg for opt in opts for arg in ("--optconf", opt)]
+    command = ["pyhf", "fit", "--optimizer", optimizer, *optconf, temp]
+    ret = script_runner.run(command)
 
     assert ret.success == success
 
@@ -383,34 +436,34 @@ def test_fit_optimizer(tmp_path, script_runner, optimizer, opts, success):
 )
 def test_cls_optimizer(tmp_path, script_runner, optimizer, opts, success):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp]
+    ret = script_runner.run(command)
 
-    optconf = " ".join(f"--optconf {opt}" for opt in opts)
-    command = f"pyhf cls {temp} --optimizer {optimizer} {optconf}"
-    ret = script_runner.run(shlex.split(command))
+    optconf = [arg for opt in opts for arg in ("--optconf", opt)]
+    command = ["pyhf", "cls", temp, "--optimizer", optimizer, *optconf]
+    ret = script_runner.run(command)
 
     assert ret.success == success
 
 
 def test_inspect(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
-    command = f"pyhf inspect {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "inspect", temp]
+    ret = script_runner.run(command)
     assert ret.success
 
 
 def test_inspect_outfile(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
     tempout = tmp_path.joinpath("inspect_output.json")
-    command = f"pyhf inspect {temp} --output-file {tempout}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "inspect", temp, "--output-file", tempout]
+    ret = script_runner.run(command)
     assert ret.success
 
     summary = json.loads(tempout.read_text())
@@ -432,22 +485,40 @@ def test_inspect_outfile(tmp_path, script_runner):
 
 def test_prune(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
-    command = f"pyhf prune -m staterror_channel1 --measurement GammaExample {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "prune",
+        "-m",
+        "staterror_channel1",
+        "--measurement",
+        "GammaExample",
+        temp,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
 
 def test_prune_outfile(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
     tempout = tmp_path.joinpath("prune_output.json")
-    command = f"pyhf prune -m staterror_channel1 --measurement GammaExample {temp} --output-file {tempout}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "prune",
+        "-m",
+        "staterror_channel1",
+        "--measurement",
+        "GammaExample",
+        temp,
+        "--output-file",
+        tempout,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
     spec = json.loads(temp.read_text())
@@ -462,22 +533,44 @@ def test_prune_outfile(tmp_path, script_runner):
 
 def test_rename(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
-    command = f"pyhf rename -m staterror_channel1 staterror_channelone --measurement GammaExample GamEx {temp}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "rename",
+        "-m",
+        "staterror_channel1",
+        "staterror_channelone",
+        "--measurement",
+        "GammaExample",
+        "GamEx",
+        temp,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
 
 def test_rename_outfile(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
     tempout = tmp_path.joinpath("rename_output.json")
-    command = f"pyhf rename -m staterror_channel1 staterror_channelone --measurement GammaExample GamEx {temp} --output-file {tempout}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "rename",
+        "-m",
+        "staterror_channel1",
+        "staterror_channelone",
+        "--measurement",
+        "GammaExample",
+        "GamEx",
+        temp,
+        "--output-file",
+        tempout,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
     spec = json.loads(temp.read_text())
@@ -497,8 +590,8 @@ def test_rename_outfile(tmp_path, script_runner):
 def test_combine(tmp_path, script_runner):
     temp_1 = tmp_path.joinpath("parsed_output.json")
     temp_2 = tmp_path.joinpath("renamed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp_1} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp_1, "--hide-progress"]
+    ret = script_runner.run(command)
 
     rename_channels = {"channel1": "channel2"}
     rename_measurements = {
@@ -508,25 +601,33 @@ def test_combine(tmp_path, script_runner):
         "GammaExample": "OtherGammaExample",
     }
 
-    _opts_channels = "".join(
-        " -c " + " ".join(item) for item in rename_channels.items()
-    )
-    _opts_measurements = "".join(
-        " --measurement " + " ".join(item) for item in rename_measurements.items()
-    )
-    command = f"pyhf rename {temp_1} {_opts_channels:s} {_opts_measurements:s} --output-file {temp_2}"
-    ret = script_runner.run(shlex.split(command))
+    opts_channels = [arg for names in rename_channels.items() for arg in ("-c", *names)]
+    opts_measurements = [
+        arg
+        for names in rename_measurements.items()
+        for arg in ("--measurement", *names)
+    ]
+    command = [
+        "pyhf",
+        "rename",
+        temp_1,
+        *opts_channels,
+        *opts_measurements,
+        "--output-file",
+        temp_2,
+    ]
+    ret = script_runner.run(command)
 
-    command = f"pyhf combine {temp_1} {temp_2}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "combine", temp_1, temp_2]
+    ret = script_runner.run(command)
     assert ret.success
 
 
 def test_combine_outfile(tmp_path, script_runner):
     temp_1 = tmp_path.joinpath("parsed_output.json")
     temp_2 = tmp_path.joinpath("renamed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp_1} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp_1, "--hide-progress"]
+    ret = script_runner.run(command)
 
     rename_channels = {"channel1": "channel2"}
     rename_measurements = {
@@ -536,18 +637,26 @@ def test_combine_outfile(tmp_path, script_runner):
         "GammaExample": "OtherGammaExample",
     }
 
-    _opts_channels = "".join(
-        " -c " + " ".join(item) for item in rename_channels.items()
-    )
-    _opts_measurements = "".join(
-        " --measurement " + " ".join(item) for item in rename_measurements.items()
-    )
-    command = f"pyhf rename {temp_1} {_opts_channels:s} {_opts_measurements:s} --output-file {temp_2}"
-    ret = script_runner.run(shlex.split(command))
+    opts_channels = [arg for names in rename_channels.items() for arg in ("-c", *names)]
+    opts_measurements = [
+        arg
+        for names in rename_measurements.items()
+        for arg in ("--measurement", *names)
+    ]
+    command = [
+        "pyhf",
+        "rename",
+        temp_1,
+        *opts_channels,
+        *opts_measurements,
+        "--output-file",
+        temp_2,
+    ]
+    ret = script_runner.run(command)
 
     tempout = tmp_path.joinpath("combined_output.json")
-    command = f"pyhf combine {temp_1} {temp_2} --output-file {tempout}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "combine", temp_1, temp_2, "--output-file", tempout]
+    ret = script_runner.run(command)
     assert ret.success
 
     combined_spec = json.loads(tempout.read_text())
@@ -559,17 +668,25 @@ def test_combine_outfile(tmp_path, script_runner):
 def test_combine_merge_channels(tmp_path, script_runner):
     temp_1 = tmp_path.joinpath("parsed_output.json")
     temp_2 = tmp_path.joinpath("renamed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp_1} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp_1, "--hide-progress"]
+    ret = script_runner.run(command)
     assert ret.success
 
-    command = f"pyhf prune {temp_1} --sample signal --output-file {temp_2}"
+    command = ["pyhf", "prune", temp_1, "--sample", "signal", "--output-file", temp_2]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
     assert ret.success
 
-    command = f'pyhf combine --merge-channels --join "left outer" {temp_1} {temp_2}'
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "combine",
+        "--merge-channels",
+        "--join",
+        "left outer",
+        temp_1,
+        temp_2,
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
 
@@ -582,13 +699,18 @@ def test_workspace_digest(tmp_path, script_runner, algorithms, do_json):
     }
 
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
-    command = (
-        f"pyhf digest {temp} -a {' -a '.join(algorithms)}{' -j' if do_json else ''}"
-    )
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "digest",
+        temp,
+        *(arg for algorithm in algorithms for arg in ("-a", algorithm)),
+    ]
+    if do_json:
+        command.append("-j")
+    ret = script_runner.run(command)
     assert ret.success
     assert all(algorithm in ret.stdout for algorithm in algorithms)
     if do_json:
@@ -622,20 +744,35 @@ def test_patchset_download(
     tmp_path, script_runner, requests_mock, tarfile_path, archive
 ):
     requests_mock.get(archive, content=tarfile_path.read_bytes())
-    command = f"pyhf contrib download {archive} {tmp_path.joinpath('likelihoods')}"
-    ret = script_runner.run(shlex.split(command))
+    command = ["pyhf", "contrib", "download", archive, tmp_path.joinpath("likelihoods")]
+    ret = script_runner.run(command)
     assert ret.success
 
     # Run with all optional flags
-    command = f"pyhf contrib download --verbose --force {archive} {tmp_path.joinpath('likelihoods')}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "contrib",
+        "download",
+        "--verbose",
+        "--force",
+        archive,
+        tmp_path.joinpath("likelihoods"),
+    ]
+    ret = script_runner.run(command)
     assert ret.success
 
     requests_mock.get(
         "https://www.pyhfthisdoesnotexist.org/record/resource/1234567", status_code=200
     )
-    command = f"pyhf contrib download --verbose https://www.pyhfthisdoesnotexist.org/record/resource/1234567 {tmp_path.joinpath('likelihoods')}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "contrib",
+        "download",
+        "--verbose",
+        "https://www.pyhfthisdoesnotexist.org/record/resource/1234567",
+        tmp_path.joinpath("likelihoods"),
+    ]
+    ret = script_runner.run(command)
     assert not ret.success
     assert (
         "pyhf.exceptions.InvalidArchiveHost: www.pyhfthisdoesnotexist.org is not an approved archive host"
@@ -646,8 +783,16 @@ def test_patchset_download(
     requests_mock.get(
         "https://httpstat.us/404/record/resource/1234567", status_code=404
     )
-    command = f"pyhf contrib download --verbose --force https://httpstat.us/404/record/resource/1234567 {tmp_path.joinpath('likelihoods')}"
-    ret = script_runner.run(shlex.split(command))
+    command = [
+        "pyhf",
+        "contrib",
+        "download",
+        "--verbose",
+        "--force",
+        "https://httpstat.us/404/record/resource/1234567",
+        tmp_path.joinpath("likelihoods"),
+    ]
+    ret = script_runner.run(command)
     assert not ret.success
     assert "gives a response code of 404" in ret.stderr
 
@@ -715,23 +860,35 @@ def test_missing_contrib_download(caplog):
             caplog.clear()
 
 
-def test_patchset_inspect(datadir, script_runner):
-    command = f"pyhf patchset inspect {datadir.joinpath('example_patchset.json')}"
-    ret = script_runner.run(shlex.split(command))
+def test_patchset_inspect(script_runner):
+    command = [
+        "pyhf",
+        "patchset",
+        "inspect",
+        _PATCHSET_FIXTURES / "example_patchset.json",
+    ]
+    ret = script_runner.run(command)
     assert "patch_channel1_signal_syst1" in ret.stdout
 
 
 @pytest.mark.parametrize("output_file", [False, True])
 @pytest.mark.parametrize("with_metadata", [False, True])
-def test_patchset_extract(datadir, tmp_path, script_runner, output_file, with_metadata):
+def test_patchset_extract(tmp_path, script_runner, output_file, with_metadata):
     temp = tmp_path.joinpath("extracted_output.json")
-    command = f"pyhf patchset extract {datadir.joinpath('example_patchset.json')} --name patch_channel1_signal_syst1"
+    command = [
+        "pyhf",
+        "patchset",
+        "extract",
+        _PATCHSET_FIXTURES / "example_patchset.json",
+        "--name",
+        "patch_channel1_signal_syst1",
+    ]
     if output_file:
-        command += f" --output-file {temp}"
+        command += ["--output-file", temp]
     if with_metadata:
-        command += " --with-metadata"
+        command += ["--with-metadata"]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
 
     assert ret.success
     if output_file:
@@ -744,27 +901,43 @@ def test_patchset_extract(datadir, tmp_path, script_runner, output_file, with_me
         assert (
             extracted_output
             == json.loads(
-                datadir.joinpath("example_patchset.json").read_text(encoding="utf-8")
+                (_PATCHSET_FIXTURES / "example_patchset.json").read_text(
+                    encoding="utf-8"
+                )
             )["patches"][0]["patch"]
         )
 
 
-def test_patchset_verify(datadir, script_runner):
-    command = f"pyhf patchset verify {datadir.joinpath('example_bkgonly.json')} {datadir.joinpath('example_patchset.json')}"
-    ret = script_runner.run(shlex.split(command))
+def test_patchset_verify(script_runner):
+    command = [
+        "pyhf",
+        "patchset",
+        "verify",
+        _PATCHSET_FIXTURES / "example_bkgonly.json",
+        _PATCHSET_FIXTURES / "example_patchset.json",
+    ]
+    ret = script_runner.run(command)
 
     assert ret.success
     assert "All good" in ret.stdout
 
 
 @pytest.mark.parametrize("output_file", [False, True])
-def test_patchset_apply(datadir, tmp_path, script_runner, output_file):
+def test_patchset_apply(tmp_path, script_runner, output_file):
     temp = tmp_path.joinpath("patched_output.json")
-    command = f"pyhf patchset apply {datadir.joinpath('example_bkgonly.json')} {datadir.joinpath('example_patchset.json')} --name patch_channel1_signal_syst1"
+    command = [
+        "pyhf",
+        "patchset",
+        "apply",
+        _PATCHSET_FIXTURES / "example_bkgonly.json",
+        _PATCHSET_FIXTURES / "example_patchset.json",
+        "--name",
+        "patch_channel1_signal_syst1",
+    ]
     if output_file:
-        command += f" --output-file {temp}"
+        command += ["--output-file", temp]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
 
     assert ret.success
     if output_file:
@@ -779,22 +952,22 @@ def test_patchset_apply(datadir, tmp_path, script_runner, output_file):
 
 def test_sort(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
-    command = f"pyhf sort {temp}"
+    command = ["pyhf", "sort", temp]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
     assert ret.success
 
 
 def test_sort_outfile(tmp_path, script_runner):
     temp = tmp_path.joinpath("parsed_output.json")
-    command = f"pyhf xml2json validation/xmlimport_input/config/example.xml --basedir validation/xmlimport_input/ --output-file {temp} --hide-progress"
-    ret = script_runner.run(shlex.split(command))
+    command = [*_EXAMPLE_XML2JSON, "--output-file", temp, "--hide-progress"]
+    ret = script_runner.run(command)
 
     tempout = tmp_path.joinpath("sort_output.json")
-    command = f"pyhf sort {temp} --output-file {tempout}"
+    command = ["pyhf", "sort", temp, "--output-file", tempout]
 
-    ret = script_runner.run(shlex.split(command))
+    ret = script_runner.run(command)
     assert ret.success
