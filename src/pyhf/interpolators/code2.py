@@ -21,7 +21,11 @@ class code2:
     with
 
     .. math::
-        I_\text{quad.|lin.}(\alpha; I^0, I^+, I^-) = \begin{cases} (b + 2a)(\alpha - 1) \qquad \alpha \geq 1\\  a\alpha^2 + b\alpha \qquad |\alpha| < 1 \\ (b - 2a)(\alpha + 1) \qquad \alpha < -1 \end{cases}
+        I_\text{quad.|lin.}(\alpha; I^0, I^+, I^-) = \begin{cases}
+            (b + 2a)(\alpha - 1) + I^+ - I^0 & \alpha > 1 \\
+            a\alpha^2 + b\alpha & |\alpha| \leq 1 \\
+            (b - 2a)(\alpha + 1) + I^- - I^0 & \alpha < -1
+        \end{cases}
 
     and
 
@@ -45,6 +49,8 @@ class code2:
         self._b = 0.5 * (self._histogramssets[:, :, 2] - self._histogramssets[:, :, 0])
         self._b_plus_2a = self._b + 2 * self._a
         self._b_minus_2a = self._b - 2 * self._a
+        self._deltas_up = self._histogramssets[:, :, 2] - self._histogramssets[:, :, 1]
+        self._deltas_dn = self._histogramssets[:, :, 0] - self._histogramssets[:, :, 1]
         self._broadcast_helper = default_backend.ones(default_backend.shape(self._a))
         self._precompute()
         if subscribe:
@@ -56,6 +62,8 @@ class code2:
         self.b = tensorlib.astensor(self._b)
         self.b_plus_2a = tensorlib.astensor(self._b_plus_2a)
         self.b_minus_2a = tensorlib.astensor(self._b_minus_2a)
+        self.deltas_up = tensorlib.astensor(self._deltas_up)[:, :, None, :]
+        self.deltas_dn = tensorlib.astensor(self._deltas_dn)[:, :, None, :]
         # make up the masks correctly
         self.broadcast_helper = tensorlib.astensor(self._broadcast_helper)
         self.mask_on = tensorlib.ones(self.alphasets_shape)
@@ -88,14 +96,17 @@ class code2:
         # a: alpha variation
         # h: histogram affected by modifier
         # b: bin of histogram
-        value_gt1 = tensorlib.einsum(
-            "sa,shb->shab", alphasets - self.mask_on, self.b_plus_2a
+        # Anchor each tangent at its endpoint to avoid cancellation near +/-1.
+        value_gt1 = (
+            tensorlib.einsum("sa,shb->shab", alphasets - self.mask_on, self.b_plus_2a)
+            + self.deltas_up
         )
         value_btwn = tensorlib.einsum(
             "sa,sa,shb->shab", alphasets, alphasets, self.a
         ) + tensorlib.einsum("sa,shb->shab", alphasets, self.b)
-        value_lt1 = tensorlib.einsum(
-            "sa,shb->shab", alphasets + self.mask_on, self.b_minus_2a
+        value_lt1 = (
+            tensorlib.einsum("sa,shb->shab", alphasets + self.mask_on, self.b_minus_2a)
+            + self.deltas_dn
         )
 
         masks_gt1 = tensorlib.astensor(
@@ -111,13 +122,8 @@ class code2:
             dtype="bool",
         )
 
-        # first, build a result where:
-        #       alpha > 1   : fill with (b+2a)(alpha - 1)
-        #   not(alpha > 1)  : fill with (a * alpha^2 + b * alpha)
+        # Use the quadratic between the two linear tails.
         results_gt1_btwn = tensorlib.where(masks_gt1, value_gt1, value_btwn)
-        # then, build a result where:
-        #      alpha >= -1  : do nothing (fill with previous result)
-        #   not(alpha >= -1): fill with (b-2a)(alpha + 1)
         return tensorlib.where(masks_not_lt1, results_gt1_btwn, value_lt1)
 
 
@@ -126,11 +132,11 @@ class _slow_code2:
         a = 0.5 * (up + down) - nom
         b = 0.5 * (up - down)
         if alpha > 1:
-            delta = (b + 2 * a) * (alpha - 1)
+            delta = (b + 2 * a) * (alpha - 1) + (up - nom)
         elif -1 <= alpha <= 1:
             delta = a * alpha * alpha + b * alpha
         else:
-            delta = (b - 2 * a) * (alpha + 1)
+            delta = (b - 2 * a) * (alpha + 1) + (down - nom)
         return delta
 
     def __init__(self, histogramssets, subscribe=True):  # noqa: ARG002

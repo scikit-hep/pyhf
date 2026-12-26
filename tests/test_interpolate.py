@@ -201,9 +201,11 @@ def test_code1_validation(do_tensorized_calc):
 @pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
 def test_code2_validation(backend, do_tensorized_calc):  # noqa: ARG001
     histogramssets = [[[[0.5], [1.0], [2.0]]]]
-    # Test across all three regions : alpha > 1, alpha < -1 and |alpha| <= 1
-    alphasets = pyhf.tensorlib.astensor([[-2, -1, 0, 1, 2]])
-    expected = pyhf.tensorlib.astensor([[[[0.75], [0.5], [1.0], [2.0], [2.25]]]])
+    # ROOT HistFactory code 2 continues from the down and up yields at +/-1.
+    alphasets = pyhf.tensorlib.astensor([[-2, -1.001, -1, 0, 1, 1.001, 2]])
+    expected = pyhf.tensorlib.astensor(
+        [[[[0.25], [0.49975], [0.5], [1.0], [2.0], [2.00125], [3.25]]]]
+    )
 
     interpolator = pyhf.interpolators.get(2, do_tensorized_calc=do_tensorized_calc)(
         histogramssets, subscribe=False
@@ -222,6 +224,25 @@ def test_code2_validation(backend, do_tensorized_calc):  # noqa: ARG001
     assert (
         pytest.approx(np.asarray(pyhf.tensorlib.tolist(results)).ravel().tolist())
         == np.asarray(pyhf.tensorlib.tolist(expected)).ravel().tolist()
+    )
+
+
+@pytest.mark.parametrize("do_tensorized_calc", [False, True], ids=["slow", "fast"])
+@pytest.mark.usefixtures("backend")
+def test_code2_extrapolation_near_zero_yield(do_tensorized_calc):
+    # Each bin has a zero endpoint opposite a much larger variation.
+    histogramssets = [[[[0.0, 1e6], [1.0, 1.0], [1e6, 0.0]]]]
+    interpolator = pyhf.interpolators.get(2, do_tensorized_calc=do_tensorized_calc)(
+        histogramssets, subscribe=False
+    )
+    alpha = 1.0 + 1e-15
+    alphasets = pyhf.tensorlib.astensor([[-alpha, alpha]])
+    yields = 1.0 + np.asarray(interpolator(alphasets))
+
+    # Both tangents rise from zero with slope magnitude 499998.
+    expected = 499998.0 * (alpha - 1.0)
+    np.testing.assert_allclose(
+        [yields[0, 0, 0, 0], yields[0, 0, 1, 1]], expected, rtol=1e-12, atol=0
     )
 
 
