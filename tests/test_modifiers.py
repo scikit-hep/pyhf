@@ -247,3 +247,95 @@ def test_issue1720_greedy_staterror(datadir, inits):
     expected_staterror = model_staterror.expected_actualdata(inits)
 
     assert expected_staterror == expected_shapesys
+
+
+def test_staterror_negative_nominal_bin():
+    """Allow non-zero staterror widths on bins with negative nominal yield."""
+    neg_spec = {
+        "channels": [
+            {
+                "name": "channel1",
+                "samples": [
+                    {
+                        "name": "signal",
+                        "data": [-50.0, 0.0],
+                        "modifiers": [
+                            {
+                                "name": "staterror",
+                                "type": "staterror",
+                                "data": [10.0, 5.0],
+                            }
+                        ],
+                    },
+                    {
+                        "name": "background",
+                        "data": [500.0, 100.0],
+                        "modifiers": [],
+                    },
+                ],
+            }
+        ]
+    }
+    pos_spec = {
+        "channels": [
+            {
+                "name": "channel1",
+                "samples": [
+                    {
+                        "name": "signal",
+                        "data": [50.0, 0.0],
+                        "modifiers": [
+                            {"name": "mu", "type": "normfactor", "data": None},
+                            {
+                                "name": "staterror",
+                                "type": "staterror",
+                                "data": [10.0, 5.0],
+                            },
+                        ],
+                    },
+                    {
+                        "name": "background",
+                        "data": [500.0, 100.0],
+                        "modifiers": [],
+                    },
+                ],
+            }
+        ]
+    }
+
+    neg_model = pyhf.Model(neg_spec, poi_name="")
+    pos_model = pyhf.Model(pos_spec, poi_name="")
+
+    assert list(neg_model.config.param_set("staterror").suggested_fixed) == [
+        False,
+        True,
+    ]
+    assert neg_model.config.param_set("staterror").width() == pytest.approx([0.2, 1.0])
+    assert neg_model.config.param_set("staterror").width() == pytest.approx(
+        pos_model.config.param_set("staterror").width()
+    )
+
+    obs = [430.0, 100.0]
+    neg_data = pyhf.tensorlib.astensor(obs + neg_model.config.auxdata)
+    pos_data = pyhf.tensorlib.astensor(obs + pos_model.config.auxdata)
+
+    neg_fit = pyhf.infer.mle.fit(neg_data, neg_model)
+    pos_inits = list(pos_model.config.suggested_init())
+    pos_bounds = list(pos_model.config.suggested_bounds())
+    pos_fixed = list(pos_model.config.suggested_fixed())
+    mu_slice = pos_model.config.par_slice("mu")
+    pos_inits[mu_slice] = [-1.0]
+    pos_bounds[mu_slice] = [[-10.0, 10.0]]
+    pos_fixed[mu_slice] = [True]
+    pos_fit = pyhf.infer.mle.fit(
+        pos_data,
+        pos_model,
+        init_pars=pos_inits,
+        par_bounds=pos_bounds,
+        fixed_params=pos_fixed,
+    )
+
+    assert pyhf.tensorlib.tolist(neg_fit) == pytest.approx(
+        pyhf.tensorlib.tolist(pos_fit[pos_model.config.par_slice("staterror")]),
+        rel=1e-4,
+    )
