@@ -2,7 +2,7 @@
 
 import pyhf.infer.intervals.upper_limits
 
-__all__ = ["upper_limits.upper_limit"]
+__all__ = ["upper_limits"]
 
 
 def __dir__():
