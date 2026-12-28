@@ -127,7 +127,13 @@ def test_infer_calculators_public_api():
 
 
 def test_infer_intervals_public_api():
-    assert dir(pyhf.infer.intervals) == ["upper_limits.upper_limit"]
+    assert dir(pyhf.infer.intervals) == ["upper_limits"]
+
+
+def test_infer_intervals_all_names_exist():
+    # every name in __all__ has to be an attribute, or "import *" fails
+    for name in pyhf.infer.intervals.__all__:
+        assert hasattr(pyhf.infer.intervals, name)
 
 
 def test_infer_intervals_upper_limit_public_api():
