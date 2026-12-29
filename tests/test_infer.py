@@ -128,6 +128,45 @@ def test_upper_limit(hypotest_args):
     )
 
 
+@pytest.mark.parametrize("return_tail_probs", [False, True])
+@pytest.mark.parametrize(
+    "order",
+    [
+        list(range(11)),
+        list(range(10, -1, -1)),
+        [3, 0, 10, 1, 7, 2, 5, 9, 4, 8, 6],
+    ],
+    ids=["ascending", "descending", "unordered"],
+)
+def test_linear_grid_scan_independent_of_scan_order(
+    hypotest_args, order, return_tail_probs
+):
+    """
+    Test that the limits don't depend on the order of the POI values in the scan
+    """
+    _, data, model = hypotest_args
+    scan = np.linspace(0, 5, 11)[order]
+    obs_limit, exp_limits, (returned_scan, results) = (
+        pyhf.infer.intervals.upper_limits.linear_grid_scan(
+            data,
+            model,
+            scan,
+            return_results=True,
+            return_tail_probs=return_tail_probs,
+        )
+    )
+    # Reference values from test_upper_limit
+    assert obs_limit == pytest.approx(1.0262704738584554)
+    assert exp_limits == pytest.approx(
+        [0.65765653, 0.87999725, 1.12453992, 1.50243428, 2.09232927]
+    )
+
+    # The scan and the per-point results stay paired in the given order
+    assert returned_scan.tolist() == scan.tolist()
+    for poi, result in zip(returned_scan, results):
+        assert result[0] == pytest.approx(pyhf.infer.hypotest(poi, data, model))
+
+
 def test_upper_limit_with_kwargs(hypotest_args):
     """
     Check that the default return structure of pyhf.infer.hypotest is as expected
