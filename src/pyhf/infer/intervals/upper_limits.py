@@ -173,7 +173,7 @@ def linear_grid_scan(
     Args:
         data (:obj:`tensor`): The observed data.
         model (~pyhf.pdf.Model): The statistical model adhering to the schema ``model.json``.
-        scan (:obj:`iterable`): Iterable of POI values.
+        scan (:obj:`iterable`): Iterable of POI values, in any order.
         level (:obj:`float`): The threshold value to evaluate the interpolated results at.
         return_results (:obj:`bool`): Whether to return the per-point results.
         hypotest_kwargs (:obj:`string`): Kwargs for the calls to
@@ -199,13 +199,18 @@ def linear_grid_scan(
         hypotest(mu, data, model, return_expected_set=True, **hypotest_kwargs)
         for mu in scan
     ]
-    obs = tb.astensor([[r[0]] for r in results])
-    exp = tb.astensor([[r[_exp_idx][idx] for idx in range(5)] for r in results])
+    # np.interp needs increasing CLs. Order by decreasing POI for interpolation
+    # while keeping the returned results in the caller's scan order.
+    order = np.argsort(scan, kind="stable")[::-1]
+    ordered_scan = np.asarray(scan)[order]
+    ordered_results = [results[i] for i in order]
+    obs = tb.astensor([[r[0]] for r in ordered_results])
+    exp = tb.astensor([[r[_exp_idx][idx] for idx in range(5)] for r in ordered_results])
 
     result_array = tb.concatenate([obs, exp], axis=1).T
 
     # observed limit and the (0, +-1, +-2)sigma expected limits
-    limits = [_interp(level, result_array[idx][::-1], scan[::-1]) for idx in range(6)]
+    limits = [_interp(level, result_array[idx], ordered_scan) for idx in range(6)]
     obs_limit, exp_limits = limits[0], limits[1:]
 
     if return_results:
