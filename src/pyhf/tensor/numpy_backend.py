@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from typing import Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Generic, TypeVar, cast
 
 import numpy as np
-from numpy.typing import ArrayLike, DTypeLike, NBitBase, NDArray  # ty: ignore[deprecated]
+from numpy.typing import ArrayLike, DTypeLike, NDArray
 from scipy import special
 from scipy.special import gammaln, xlogy
 from scipy.stats import norm, poisson
 
 from pyhf.typing import Literal, Shape
 
-# NBitBase is deprecated as of NumPy v2.3.0
-T = TypeVar("T", bound=NBitBase)  # ty: ignore[deprecated]
+# NBitBase is deprecated as of NumPy v2.3.0 and NumPy v2.6.0 warns when it is
+# accessed at runtime, so it is only imported for type checking
+if TYPE_CHECKING:
+    from numpy.typing import NBitBase  # ty: ignore[deprecated]
+
+T = TypeVar("T", bound="NBitBase")  # ty: ignore[deprecated]
 
 Tensor = NDArray[np.number[T]] | NDArray[np.bool_]
 FloatIntOrBool = Literal["float", "int", "bool"]
