@@ -25,6 +25,57 @@ def test_q0(caplog):
         caplog.clear()
 
 
+@pytest.mark.parametrize("caller", ["direct", "asymptotic", "toy"])
+def test_q0_warning_names_parameter_for_caller(caplog, caller):
+    model = pyhf.simplemodels.uncorrelated_background([6], [9], [3])
+    data = [9] + model.config.auxdata
+    init_pars = model.config.suggested_init()
+    par_bounds = model.config.suggested_bounds()
+    fixed_params = model.config.suggested_fixed()
+
+    if caller == "direct":
+
+        def call(value):
+            return pyhf.infer.test_statistics.q0(
+                value, data, model, init_pars, par_bounds, fixed_params
+            )
+
+    else:
+        if caller == "asymptotic":
+            calculator = pyhf.infer.calculators.AsymptoticCalculator(
+                data, model, test_stat="q0"
+            )
+        else:
+            calculator = pyhf.infer.calculators.ToyCalculator(
+                data, model, test_stat="q0", ntoys=2, track_progress=False
+            )
+
+        def call(value):
+            return calculator.teststatistic(poi_test=value)
+
+    with caplog.at_level(logging.WARNING, "pyhf.infer.test_statistics"):
+        fallback = call(1.0)
+        messages = [
+            record.getMessage()
+            for record in caplog.records
+            if record.name == "pyhf.infer.test_statistics"
+        ]
+        assert messages
+        for message in messages:
+            assert "Setting mu=0" in message
+            assert "Use mu=0" in message
+            assert "set poi_test=0" in message
+
+        caplog.clear()
+        expected = call(0.0)
+        assert not [
+            record
+            for record in caplog.records
+            if record.name == "pyhf.infer.test_statistics"
+        ]
+    assert fallback == pytest.approx(expected)
+
+
 def test_qmu(caplog):
     mu = 1.0
     model = pyhf.simplemodels.uncorrelated_background([6], [9], [3])
