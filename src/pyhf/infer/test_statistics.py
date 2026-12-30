@@ -506,7 +506,10 @@ def q0(mu, data, pdf, init_pars, par_bounds, fixed_params, return_fitted_pars=Fa
         raise UnspecifiedPOI(msg)
     if mu != 0.0:
         log.warning(
-            "q0 test statistic only used for fit configuration with POI set to zero. Setting mu=0."
+            "q0 test statistic only used for fit configuration with POI set to zero. Setting mu=0.\n"
+            "Use mu=0 when calling pyhf.infer.test_statistics.q0 directly.\n"
+            "If you called this from pyhf.infer.hypotest or a calculator's teststatistic() method, "
+            "set poi_test=0."
         )
         mu = 0.0
 
