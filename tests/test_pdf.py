@@ -1414,3 +1414,59 @@ def test_pdf_invalid_parameter_shapes():
 
     with pytest.raises(pyhf.exceptions.InvalidPdfParameters):
         pdf.expected_data(pars + [pars[-1]])
+
+
+def test_batched_model_requires_batched_pars(backend):
+    source = {
+        "sig": [12.0, 11.0],
+        "bkg": [50.0, 52.0],
+        "bkg_up": [51.0, 53.0],
+        "bkg_down": [49.0, 52.0],
+    }
+    model = pyhf.simplemodels.correlated_background(
+        source["sig"], source["bkg"], source["bkg_up"], source["bkg_down"]
+    )
+    batched = pyhf.Model(model.spec, batch_size=2)
+    pars = batched.config.suggested_init()
+    data = [63.0, 64.0] + batched.config.auxdata
+
+    # A flat parameter vector cannot provide the values of both batch members,
+    # so every public evaluation entry point on the model rejects it.
+    for evaluate in (
+        lambda: batched.logpdf(pars, data),
+        lambda: batched.expected_data(pars),
+        lambda: batched.expected_auxdata(pars),
+        lambda: batched.expected_actualdata(pars),
+        lambda: batched.mainlogpdf([63.0, 64.0], pars),
+        lambda: batched.constraint_logpdf(batched.config.auxdata, pars),
+        lambda: batched.make_pdf(pars),
+        lambda: batched.modifications(pars),
+        lambda: batched.pdf(pars, data),
+    ):
+        with pytest.raises(pyhf.exceptions.InvalidPdfParameters, match="batch_size"):
+            evaluate()
+
+    # A wrong batch size and a wrong rank are rejected as well.
+    with pytest.raises(pyhf.exceptions.InvalidPdfParameters, match="batch_size"):
+        batched.logpdf([pars, pars, pars], data)
+    with pytest.raises(pyhf.exceptions.InvalidPdfParameters, match="batch_size"):
+        batched.logpdf([[pars]], data)
+
+    # The same model evaluates when the batch dimension is present, and gives
+    # the same answer as the unbatched model.
+    tensorlib, _ = backend
+    batched_pars = [pars] * 2
+    unbatched_logpdf = tensorlib.tolist(model.logpdf(pars, data))[0]
+    assert tensorlib.tolist(batched.logpdf(batched_pars, data)) == pytest.approx(
+        [unbatched_logpdf] * 2
+    )
+    assert len(tensorlib.tolist(batched.expected_data(batched_pars))) == 2
+
+    # Unbatched models with valid parameters are unaffected.
+    assert len(tensorlib.tolist(model.logpdf(pars, data))) == 1
+    with pytest.raises(pyhf.exceptions.InvalidPdfParameters, match="length"):
+        model.logpdf([1.0], data)
+
+    # A model built with batch_size=1 keeps accepting a flat parameter vector.
+    single = pyhf.Model(model.spec, batch_size=1)
+    assert len(tensorlib.tolist(single.logpdf(pars, data))) == 1
