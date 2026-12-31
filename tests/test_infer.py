@@ -1277,3 +1277,24 @@ def test_issue2563_toms748_scan_set_level(hypotest_args):
         assert exp_limit_95 != pytest.approx(exp_limit_90), (
             f"Expected limit for 95% is the same as the expected limit at 90% for position {index}"
         )
+
+
+def test_batched_model_fit_is_rejected():
+    """Fitting a model built with a batch size greater than one is not supported."""
+    model = pyhf.simplemodels.uncorrelated_background(
+        [12.0, 11.0], [50.0, 52.0], [3.0, 7.0]
+    )
+    batched = pyhf.Model(model.spec, batch_size=2, poi_name="mu")
+    data = [63.0, 64.0] + batched.config.auxdata
+
+    # The reproducer from the issue now raises a clear error instead of the
+    # IndexError that used to come out of the parameter viewer.
+    with pytest.raises(NotImplementedError, match="batch_size"):
+        pyhf.infer.mle.fit(data, batched)
+    with pytest.raises(NotImplementedError, match="batch_size"):
+        pyhf.infer.mle.fixed_poi_fit(1.0, data, batched)
+
+    # A model built with batch_size=1 can still be fit.
+    single = pyhf.Model(model.spec, batch_size=1, poi_name="mu")
+    bestfit_pars = pyhf.infer.mle.fit([63.0, 64.0] + single.config.auxdata, single)
+    assert len(bestfit_pars) == single.config.npars
