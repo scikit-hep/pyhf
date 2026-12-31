@@ -126,6 +126,70 @@ def test_get_measurement_schema_validation(mocker, workspace_factory):
     assert pyhf.schema.validate.call_args[0][1] == "measurement.json"
 
 
+def test_get_measurement_validate_argument():
+    spec = {
+        "channels": [
+            {
+                "name": "SR",
+                "samples": [
+                    {
+                        "name": "Signal",
+                        "data": [50.0],
+                        "modifiers": [
+                            {"name": "mu", "type": "normfactor", "data": None}
+                        ],
+                    }
+                ],
+            }
+        ],
+        "measurements": [
+            {
+                "name": "example",
+                "config": {
+                    "poi": "mu",
+                    "parameters": [{"name": "mu", "bounds": [[0.0, 10.0]]}],
+                    "unknown_key": "value",
+                },
+            }
+        ],
+        "observations": [{"name": "SR", "data": [50.0]}],
+        "version": "1.0.0",
+    }
+    workspace = pyhf.Workspace(spec, validate=False)
+
+    # By default the measurement is validated, whether or not it is asked for.
+    with pytest.raises(pyhf.exceptions.InvalidSpecification):
+        workspace.get_measurement()
+    with pytest.raises(pyhf.exceptions.InvalidSpecification):
+        workspace.get_measurement(validate=True)
+    with pytest.raises(pyhf.exceptions.InvalidSpecification):
+        workspace.model()
+
+    # With validate=False the measurement is returned as-is and the model is built.
+    assert workspace.get_measurement(validate=False) == spec["measurements"][0]
+    model = workspace.model(validate=False)
+    assert model.config.poi_name == "mu"
+
+
+def test_model_validate_false_skips_measurement_validation(mocker, workspace_factory):
+    mocker.patch("pyhf.schema.validate", return_value=None)
+    workspace = workspace_factory()
+    assert pyhf.schema.validate.call_count == 1
+    assert pyhf.schema.validate.call_args[0][1] == "workspace.json"
+
+    # validate=False skips both the measurement and the model schema.
+    workspace.model(validate=False)
+    assert pyhf.schema.validate.call_count == 1
+
+    # The default still validates both.
+    workspace.model()
+    assert [call[0][1] for call in pyhf.schema.validate.call_args_list] == [
+        "workspace.json",
+        "measurement.json",
+        "model.json",
+    ]
+
+
 def test_get_workspace_repr(workspace_factory):
     w = workspace_factory()
     assert "pyhf.workspace.Workspace" in str(w)
