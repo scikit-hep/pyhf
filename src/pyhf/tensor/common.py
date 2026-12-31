@@ -4,6 +4,23 @@ from pyhf.tensor.manager import get_backend
 
 
 class _TensorViewer:
+    """
+    Helper class to split a concatenated tensor into named pieces and to stitch
+    those pieces back together.
+
+    The viewer holds one index array per piece. :meth:`split` gathers each piece
+    out of a concatenated tensor, :meth:`stitch` puts pieces back in their
+    original positions, and ``name_map`` maps a name to its index array.
+
+    Args:
+        indices (:obj:`list` of :obj:`list` of :obj:`int`): The positions each
+         piece occupies in the stitched tensor.
+        batch_size (:obj:`int` or :obj:`None`): The number of batch members, or
+         :obj:`None` for an unbatched tensor.
+        names (:obj:`list` of :obj:`str` or :obj:`None`): The name of each piece,
+         used by :meth:`split` when a selection is given.
+    """
+
     def __init__(self, indices, batch_size=None, names=None):
         # self.partition_indices has the "target" indices
         # of the stitched vector. In order to  .gather()
@@ -67,6 +84,20 @@ class _TensorViewer:
 
 
 def _tensorviewer_from_slices(target_slices, names, batch_size):
+    """
+    Build a :class:`_TensorViewer` from the slice each piece occupies.
+
+    Args:
+        target_slices (:obj:`list` of :obj:`slice`): The slice of the stitched
+         tensor each piece occupies, in order.
+        names (:obj:`list` of :obj:`str`): The name of each piece.
+        batch_size (:obj:`int` or :obj:`None`): The number of batch members, or
+         :obj:`None` for an unbatched tensor.
+
+    Returns:
+        :class:`_TensorViewer` or :obj:`None`: The viewer, or :obj:`None` when
+         no slices are given.
+    """
     default_backend = pyhf.default_backend
     ranges = [
         default_backend.astensor(range(sl.start, sl.stop)) for sl in target_slices
@@ -78,14 +109,21 @@ def _tensorviewer_from_slices(target_slices, names, batch_size):
 
 def _tensorviewer_from_sizes(sizes, names, batch_size):
     """
-    Creates a _Tensorviewer based on tensor sizes.
+    Build a :class:`_TensorViewer` from the size of each piece.
 
-    the TV will be able to stitch together data with
-    matching sizes (e.g. extracted using the slices)
+    The pieces are laid out one after another, so the first piece occupies the
+    first ``sizes[0]`` positions of the stitched tensor and so on. The viewer can
+    stitch data with matching sizes and split it again.
 
-    tv.stitch([foo[slice1],foo[slice2],foo[slice3])
+    Args:
+        sizes (:obj:`list` of :obj:`int`): The number of entries in each piece.
+        names (:obj:`list` of :obj:`str`): The name of each piece.
+        batch_size (:obj:`int` or :obj:`None`): The number of batch members, or
+         :obj:`None` for an unbatched tensor.
 
-    and split them again accordingly.
+    Returns:
+        :class:`_TensorViewer` or :obj:`None`: The viewer, or :obj:`None` when
+         no sizes are given.
     """
     target_slices = []
     start = 0
