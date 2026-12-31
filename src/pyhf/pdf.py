@@ -973,6 +973,9 @@ class Model:
                     f"{expected_shape}"
                 )
                 raise exceptions.InvalidPdfParameters(msg)
+        elif not shape:
+            msg = f"eval failed as pars has shape {shape} but length {npars} was expected"
+            raise exceptions.InvalidPdfParameters(msg)
         elif shape[-1] != npars:
             msg = f"eval failed as pars has length {shape[-1]} but {npars} was expected"
             raise exceptions.InvalidPdfParameters(msg)
