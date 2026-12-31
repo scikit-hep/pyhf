@@ -1470,3 +1470,13 @@ def test_batched_model_requires_batched_pars(backend):
     # A model built with batch_size=1 keeps accepting a flat parameter vector.
     single = pyhf.Model(model.spec, batch_size=1)
     assert len(tensorlib.tolist(single.logpdf(pars, data))) == 1
+
+    # A scalar parameter value has no parameter axis at all. It is reported like
+    # any other wrong shape rather than escaping as an IndexError from the
+    # validation itself.
+    for evaluate in (
+        lambda: model.make_pdf(pars[0]),
+        lambda: model.modifications(pars[0]),
+    ):
+        with pytest.raises(pyhf.exceptions.InvalidPdfParameters, match="shape"):
+            evaluate()
