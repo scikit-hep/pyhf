@@ -844,10 +844,6 @@ class Model:
         """
         tensorlib, _ = get_backend()
         pars = tensorlib.astensor(pars)
-        # Verify parameter shapes
-        if pars.shape[-1] != self.config.npars:
-            msg = f"Evaluation failed as parameters have length {pars.shape[-1]} but model requires {self.config.npars}."
-            raise exceptions.InvalidPdfParameters(msg)
 
         return self.make_pdf(pars)[1].expected_data()
 
@@ -856,6 +852,9 @@ class Model:
         The modifications applied to the :class:`~pyhf.pdf._MainModel`. See
         :func:`pyhf.pdf._MainModel.modifications` for details.
         """
+        tensorlib, _ = get_backend()
+        pars = tensorlib.astensor(pars)
+        self._validate_pars(pars)
         return self.main_model.modifications(pars)
 
     @property
@@ -876,10 +875,7 @@ class Model:
         """
         tensorlib, _ = get_backend()
         pars = tensorlib.astensor(pars)
-        # Verify parameter shapes
-        if pars.shape[-1] != self.config.npars:
-            msg = f"Evaluation failed as parameters have length {pars.shape[-1]} but model requires {self.config.npars}."
-            raise exceptions.InvalidPdfParameters(msg)
+        self._validate_pars(pars)
 
         return self.main_model._expected_data_unchecked(pars)
 
@@ -896,10 +892,7 @@ class Model:
         """
         tensorlib, _ = get_backend()
         pars = tensorlib.astensor(pars)
-        # Verify parameter shapes
-        if pars.shape[-1] != self.config.npars:
-            msg = f"Evaluation failed as parameters have length {pars.shape[-1]} but model requires {self.config.npars}."
-            raise exceptions.InvalidPdfParameters(msg)
+        self._validate_pars(pars)
 
         if not include_auxdata:
             return self.main_model._expected_data_unchecked(pars)
@@ -944,6 +937,9 @@ class Model:
             pdf: A distribution object implementing the main measurement pdf of HistFactory
 
         """
+        tensorlib, _ = get_backend()
+        pars = tensorlib.astensor(pars)
+        self._validate_pars(pars)
         pdfobjs = []
         mainpdf = self.main_model.make_pdf(pars)
         if mainpdf:
@@ -953,6 +949,33 @@ class Model:
             pdfobjs.append(constraintpdf)
 
         return prob.Simultaneous(pdfobjs, self.fullpdf_tv, self.batch_size)
+
+    def _validate_pars(self, pars):
+        """Validate the shape of the parameter values.
+
+        The last axis of ``pars`` must have one entry per model parameter. A model
+        built with a ``batch_size`` greater than one also needs the parameter values
+        of every batch member at once, so ``pars`` must then have shape
+        ``(batch_size, npars)``.
+
+        Args:
+            pars (:obj:`tensor`): The parameter values
+        """
+        tensorlib, _ = get_backend()
+        shape = tuple(tensorlib.shape(pars))
+        npars = self.config.npars
+        if self.batch_size is not None and self.batch_size > 1:
+            expected_shape = (self.batch_size, npars)
+            if shape != expected_shape:
+                msg = (
+                    f"eval failed as pars has shape {shape} but the model has "
+                    f"batch_size {self.batch_size}, so pars must have shape "
+                    f"{expected_shape}"
+                )
+                raise exceptions.InvalidPdfParameters(msg)
+        elif shape[-1] != npars:
+            msg = f"eval failed as pars has length {shape[-1]} but {npars} was expected"
+            raise exceptions.InvalidPdfParameters(msg)
 
     def logpdf(self, pars, data):
         """
@@ -970,9 +993,7 @@ class Model:
             tensorlib, _ = get_backend()
             pars, data = tensorlib.astensor(pars), tensorlib.astensor(data)
             # Verify parameter and data shapes
-            if pars.shape[-1] != self.config.npars:
-                msg = f"eval failed as pars has len {pars.shape[-1]} but {self.config.npars} was expected"
-                raise exceptions.InvalidPdfParameters(msg)
+            self._validate_pars(pars)
 
             if data.shape[-1] != self.nominal_rates.shape[-1] + len(
                 self.config.auxdata
