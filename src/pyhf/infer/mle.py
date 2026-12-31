@@ -54,6 +54,21 @@ def twice_nll(pars, data, pdf):
     return -2 * pdf.logpdf(pars, data)
 
 
+def _validate_batch_size(pdf):
+    """Reject models built with a batch size greater than one.
+
+    The optimizers used by :func:`~pyhf.infer.mle.fit` minimize a scalar objective
+    over a one-dimensional parameter vector and cannot fit a batched model.
+    """
+    batch_size = getattr(pdf, "batch_size", None)
+    if batch_size is not None and batch_size > 1:
+        msg = (
+            f"fitting is not supported for models with batch_size {batch_size}. "
+            "Build the model with batch_size=1, or without batch_size, to fit it."
+        )
+        raise NotImplementedError(msg)
+
+
 def _validate_fit_inputs(init_pars, par_bounds, fixed_params):  # noqa: ARG001
     for par_idx, (value, bound) in enumerate(zip(init_pars, par_bounds)):
         if not (bound[0] <= value <= bound[1]):
@@ -113,11 +128,15 @@ def fit(data, pdf, init_pars=None, par_bounds=None, fixed_params=None, **kwargs)
             constant to its starting value during minimization.
         kwargs: Keyword arguments passed through to the optimizer API
 
+    Raises:
+        NotImplementedError: If the model was built with a batch size greater than one.
+
     Returns:
         See optimizer API
 
     """
     _, opt = get_backend()
+    _validate_batch_size(pdf)
     init_pars = init_pars or pdf.config.suggested_init()
     par_bounds = par_bounds or pdf.config.suggested_bounds()
     fixed_params = fixed_params or pdf.config.suggested_fixed()
@@ -188,10 +207,14 @@ def fixed_poi_fit(
             constant to its starting value during minimization.
         kwargs: Keyword arguments passed through to the optimizer API
 
+    Raises:
+        NotImplementedError: If the model was built with a batch size greater than one.
+
     Returns:
         See optimizer API
 
     """
+    _validate_batch_size(pdf)
     if pdf.config.poi_index is None:
         msg = "No POI is defined. A POI is required to fit with a fixed POI."
         raise UnspecifiedPOI(msg)
