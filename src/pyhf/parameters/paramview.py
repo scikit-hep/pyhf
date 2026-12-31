@@ -14,6 +14,21 @@ def __dir__():
 
 
 def _tensorviewer_from_parmap(par_map, batch_size):
+    """
+    Build a :class:`~pyhf.tensor.common._TensorViewer` over every parameter set.
+
+    The pieces are ordered by where they start in the parameter vector, not by
+    the order the parameter sets appear in the map.
+
+    Args:
+        par_map (:obj:`dict`): The model's parameter map, mapping each parameter
+         set name to a dict holding its ``slice`` in the parameter vector.
+        batch_size (:obj:`int` or :obj:`None`): The number of batch members, or
+         :obj:`None` for an unbatched tensor.
+
+    Returns:
+        ~pyhf.tensor.common._TensorViewer: The viewer over every parameter set.
+    """
     names, slices, _ = list(
         zip(
             *sorted(
@@ -33,6 +48,22 @@ def _tensorviewer_from_parmap(par_map, batch_size):
 
 
 def extract_index_access(baseviewer, subviewer, indices):
+    """
+    Work out how to gather a selection of parameters out of a parameter tensor.
+
+    Args:
+        baseviewer (:class:`~pyhf.tensor.common._TensorViewer`): The viewer over
+         the full parameter vector.
+        subviewer (:class:`~pyhf.tensor.common._TensorViewer`): The viewer over
+         the selected parameters, or :obj:`None` when nothing is selected.
+        indices (:obj:`tensor`): The indices of the full parameter vector.
+
+    Returns:
+        :obj:`tuple`: The indices of each selected parameter set, the stitched
+         indices, and the stitched indices transposed so a modifier can gather
+         with them directly. All three are :obj:`None` when ``subviewer`` is
+         :obj:`None`.
+    """
     tensorlib, _ = get_backend()
 
     index_selection = []
@@ -56,7 +87,31 @@ def extract_index_access(baseviewer, subviewer, indices):
 
 class ParamViewer:
     """
-    Helper class to extract parameter data from possibly batched input
+    Helper class to extract parameter data from possibly batched input.
+
+    A modifier does not see the full parameter vector, only the parameters it
+    subscribes to, and it sees them for every batch member at once. This class
+    turns the model's parameter tensor into that smaller view.
+
+    Example:
+        A model with the parameters ``mu`` and ``lumi``, where a modifier only
+        subscribes to ``lumi``::
+
+            >>> par_map = {
+            ...     "mu": {"slice": slice(0, 1)},
+            ...     "lumi": {"slice": slice(1, 2)},
+            ... }
+            >>> viewer = ParamViewer((2,), par_map, ["lumi"])
+            >>> print(viewer.get([1.0, 1.5]))
+            [1.5]
+
+    Args:
+        shape (:obj:`tuple`): The shape of the full parameter tensor, either
+         ``(npars,)`` or ``(batch_size, npars)``.
+        par_map (:obj:`dict`): The model's parameter map, mapping each parameter
+         set name to a dict holding its ``slice`` in the parameter vector.
+        par_selection (:obj:`list` of :obj:`str`): The parameter set names this
+         viewer selects, in the order the modifier expects them.
     """
 
     def __init__(self, shape, par_map, par_selection):
@@ -97,6 +152,18 @@ class ParamViewer:
         )
 
     def get(self, data, indices=None):
+        """
+        Extract the selected parameters from a parameter tensor.
+
+        Args:
+            data (:obj:`tensor`): The full parameter tensor.
+            indices (:obj:`tensor`): The indices to gather with. Defaults to the
+             indices of the selected parameter sets.
+
+        Returns:
+            :obj:`tensor`: The values of the selected parameters, or :obj:`None`
+             if this viewer selects nothing.
+        """
         if not self.index_selection:
             return None
         tensorlib, _ = get_backend()
