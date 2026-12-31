@@ -342,7 +342,9 @@ class Workspace(_ChannelSummaryMixin, dict):
         """Representation of the Workspace."""
         return object.__repr__(self)
 
-    def get_measurement(self, measurement_name=None, measurement_index=None):
+    def get_measurement(
+        self, measurement_name=None, measurement_index=None, validate=True
+    ):
         """
         Get a measurement object.
 
@@ -358,9 +360,12 @@ class Workspace(_ChannelSummaryMixin, dict):
         Args:
             measurement_name (:obj:`str`): The name of the measurement to use
             measurement_index (:obj:`int`): The index of the measurement to use
+            validate (:obj:`bool`): Whether to validate the measurement against the
+             schema. Defaults to :obj:`True`.
 
         Returns:
-            :obj:`dict`: A measurement object adhering to the schema defs.json#/definitions/measurement
+            :obj:`dict`: A measurement object. It adheres to the schema
+             defs.json#/definitions/measurement when it was validated.
 
         """
         measurement = None
@@ -391,7 +396,8 @@ class Workspace(_ChannelSummaryMixin, dict):
             msg = "No measurements have been defined."
             raise exceptions.InvalidMeasurement(msg)
 
-        schema.validate(measurement, "measurement.json", version=self.version)
+        if validate:
+            schema.validate(measurement, "measurement.json", version=self.version)
         return measurement
 
     def model(
@@ -416,18 +422,22 @@ class Workspace(_ChannelSummaryMixin, dict):
             config_kwargs: Possible keyword arguments for the model
              configuration.
              See :class:`~pyhf.pdf.Model` for more details.
+             ``validate`` is also passed to
+             :func:`~pyhf.workspace.Workspace.get_measurement`.
             poi_name (:obj:`str` or :obj:`None`): Specify this keyword argument
              to override the default parameter of interest specified in the
              measurement.
              Set to :obj:`None` for a POI-less model.
 
         Returns:
-            ~pyhf.pdf.Model: A model object adhering to the schema model.json
+            ~pyhf.pdf.Model: A model object. It adheres to the schema model.json
+             when it was validated.
 
         """
         measurement = self.get_measurement(
             measurement_name=measurement_name,
             measurement_index=measurement_index,
+            validate=config_kwargs.get("validate", True),
         )
 
         # set poi_name if the user does not provide it
