@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.special import gammaln, xlogy
 
 import pyhf
 import pyhf.exceptions
@@ -1414,3 +1415,51 @@ def test_pdf_invalid_parameter_shapes():
 
     with pytest.raises(pyhf.exceptions.InvalidPdfParameters):
         pdf.expected_data(pars + [pars[-1]])
+
+
+def test_intermediate_likelihood_terms(backend):
+    """Each stage of the likelihood matches its definition, and the parts add up."""
+    tensorlib, _ = backend
+    signal, bkg, unc = [12.0, 11.0], [50.0, 52.0], [3.0, 7.0]
+    model = pyhf.simplemodels.uncorrelated_background(signal, bkg, unc)
+    pars = tensorlib.astensor([1.0, 1.0, 1.0])
+    data = tensorlib.astensor([51.0, 48.0] + model.config.auxdata)
+
+    def continuous_poisson_logpmf(counts, rates):
+        # the same density pyhf uses, written out so the test does not call it
+        counts, rates = np.asarray(counts), np.asarray(rates)
+        return (xlogy(counts, rates) - rates - gammaln(counts + 1)).sum()
+
+    # expected rates: the nominal background plus the signal scaled by the POI
+    assert tensorlib.tolist(model.expected_actualdata(pars)) == pytest.approx(
+        [b + s for b, s in zip(bkg, signal)]
+    )
+    # shapesys auxiliary data is the nominal count squared over its variance
+    assert tensorlib.tolist(model.expected_auxdata(pars)) == pytest.approx(
+        [b**2 / u**2 for b, u in zip(bkg, unc)]
+    )
+    # and the full expected data is the two of them together
+    assert tensorlib.tolist(model.expected_data(pars)) == pytest.approx(
+        tensorlib.tolist(model.expected_actualdata(pars))
+        + tensorlib.tolist(model.expected_auxdata(pars))
+    )
+
+    # the main term is the Poisson density of the observed counts
+    expected_main = continuous_poisson_logpmf(
+        tensorlib.tolist(data)[: len(bkg)], [b + s for b, s in zip(bkg, signal)]
+    )
+    assert float(
+        tensorlib.tolist(model.mainlogpdf(data[: len(bkg)], pars))
+    ) == pytest.approx(expected_main)
+
+    # the constraint term is the Poisson density of the auxiliary counts
+    auxdata = tensorlib.tolist(data)[len(bkg) :]
+    expected_constraint = continuous_poisson_logpmf(auxdata, auxdata)
+    assert float(
+        tensorlib.tolist(model.constraint_logpdf(data[len(bkg) :], pars))
+    ) == pytest.approx(expected_constraint)
+
+    # and the two terms are the whole density
+    assert tensorlib.tolist(model.logpdf(pars, data))[0] == pytest.approx(
+        expected_main + expected_constraint
+    )
