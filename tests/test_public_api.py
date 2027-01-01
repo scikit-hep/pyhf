@@ -22,6 +22,7 @@ def model_setup(_backend):
 @pytest.mark.parametrize("backend_name", ["numpy", "jax"])
 def test_set_backend_by_string(backend_name):
     pyhf.set_backend(backend_name)
+    assert pyhf.tensorlib.precision == "64b"
     assert isinstance(
         pyhf.tensorlib,
         getattr(pyhf.tensor, f"{backend_name.lower():s}_backend"),

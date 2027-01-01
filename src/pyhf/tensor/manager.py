@@ -62,6 +62,11 @@ def set_backend(
     """
     Set the backend and the associated optimizer
 
+    .. warning::
+
+        Using ``32b`` can make fits numerically unstable. If you encounter
+        convergence problems, repeat the fit with ``precision="64b"``.
+
     Example:
         >>> import pyhf
         >>> pyhf.set_backend(b"jax", precision="32b")
@@ -78,7 +83,9 @@ def set_backend(
     Args:
         backend (:obj:`str` or :obj:`bytes` or `pyhf.tensor` backend): One of the supported pyhf backends: NumPy and JAX
         custom_optimizer (:obj:`str` or :obj:`bytes` or `pyhf.optimize` optimizer or :obj:`None`): Optional custom optimizer defined by the user
-        precision (:obj:`str` or :obj:`bytes` or :obj:`None`): Floating point precision to use in the backend: ``64b`` or ``32b``. Default is backend dependent.
+        precision (:obj:`str` or :obj:`bytes` or :obj:`None`): Floating point precision to use in the backend: ``64b`` or ``32b``. When selected by name,
+            NumPy and JAX default to ``64b``. If you pass a backend instance,
+            it keeps its configured precision unless you override it here.
         default (:obj:`bool`): Set the backend as the default backend additionally
 
     Returns:
